@@ -1,0 +1,105 @@
+{
+  "slug": "supabase",
+  "name": "Supabase",
+  "domain": "supabase.com",
+  "url": "https://supabase.com",
+  "category": "Developer Tools",
+  "tagline": "Open-source Postgres developer platform bundling instant REST/GraphQL APIs, authentication, real-time subscriptions, file storage and edge functions.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "compose",
+    "headline": "Compose Postgres, PostgREST and Auth; skip the PaaS",
+    "rationale": "Supabase's secret weapon is that almost every data-plane service—Postgres, PostgREST, GoTrue, Realtime, Storage and Studio—is already open source under Apache-2.0. The genuinely hard part is not the database APIs; it is the multi-tenant cloud control plane that provisions, upgrades, backs up, pools and isolates hundreds of thousands of Postgres instances without waking up on-call every night. Self-host their stack or compose its pieces directly.",
+    "bestFor": "Teams wanting a single-tenant or self-hosted Postgres BaaS using Supabase's own open-source containers without running a public multi-tenant cloud.",
+    "notFor": "Building a rival hosted Postgres PaaS unless you are ready for deep AWS infrastructure automation, zero-downtime Postgres upgrades and 24/7 database SRE."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "Full managed PostgreSQL with extensions (pgvector, PostGIS, pg_cron), point-in-time recovery, read replicas, branching and S3-backed object storage.", "evidence": ["F2", "F4"] },
+    "integrations": { "score": 3, "reason": "OAuth social auth providers, Foreign Data Wrappers, S3 protocol compatibility, GitHub branching hooks and a Management REST API.", "evidence": ["F2", "F6"] },
+    "realtime": { "score": 4, "reason": "Elixir/Phoenix Realtime cluster streaming Postgres logical replication changes (CDC), Broadcast messages and Presence over WebSockets.", "evidence": ["F3"] },
+    "compliance": { "score": 4, "reason": "Handles production customer databases; enterprise teams require SOC 2 Type II, HIPAA BAAs, network restrictions, Vault encryption and Row-Level Security.", "evidence": ["F7"] },
+    "domain": { "score": 3, "reason": "Translating Postgres schemas and Row-Level Security (RLS) policies into safe auto-generated REST/Realtime/Storage permissions is clever and nuanced.", "evidence": ["F2", "F3"] },
+    "frontend": { "score": 3, "reason": "Supabase Studio offers an impressive browser SQL editor, spreadsheet table grid, RLS policy builder, log explorer and schema visualiser.", "evidence": ["F2"] },
+    "infra": { "score": 5, "reason": "Multi-tenant fleet orchestration, Supavisor connection pooling for millions of clients, automated WAL backups, pausing/waking free projects and Deno isolate hosting.", "evidence": ["F4", "F5"] }
+  },
+  "coreScope": "A single-project Docker stack wiring PostgreSQL, PostgREST, JWT auth with Row-Level Security and an S3-backed file upload endpoint.",
+  "mvpScope": "Multi-project control plane provisioning isolated Postgres instances, connection pooling, Realtime CDC WebSockets, a web table/SQL studio, automated backups and a JS client SDK.",
+  "biggestUncertainty": "Operating reliable, cost-effective multi-tenant PostgreSQL provisioning, major-version upgrades, disk autoscaling and noisy-neighbour isolation at scale.",
+  "components": [
+    { "id": "postgres-postgrest", "name": "PostgreSQL + PostgREST API gateway", "description": "Managed Postgres instance with auto-generated REST/OpenAPI layer respecting JWT claims and RLS policies.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "auth-service", "name": "Auth service (email, OAuth, magic links & JWTs)", "description": "User signup/sign-in, social OAuth, MFA, password recovery and short-lived JWT minting (or embed GoTrue).", "tier": "core", "days": [3, 6], "risk": "medium" },
+    { "id": "storage-rls", "name": "S3 object storage with Postgres RLS policies", "description": "Signed uploads/downloads, image transformations and bucket ACLs evaluated against Postgres RLS.", "tier": "core", "days": [3, 5], "risk": "medium" },
+    { "id": "client-sdk", "name": "Typed JS/TS client SDK & schema codegen", "description": "Ergonomic query builder, auth session manager and CLI type generator from Postgres catalog introspection.", "tier": "core", "days": [4, 7], "risk": "low" },
+    { "id": "studio-ui", "name": "Web Studio (table grid, SQL editor & RLS UI)", "description": "Spreadsheet-like data browser, schema migrations UI, SQL runner and auth/storage admin panels.", "tier": "mvp", "days": [8, 15], "risk": "medium" },
+    { "id": "realtime-cdc", "name": "Realtime CDC, Broadcast & Presence server", "description": "Logical replication reader applying RLS filters per subscriber over WebSockets plus ephemeral pub/sub.", "tier": "mvp", "days": [7, 13], "risk": "high" },
+    { "id": "control-plane", "name": "Multi-tenant project provisioning & PITR backups", "description": "Automated VM/container provisioning, WAL archiving, point-in-time recovery and project pause/resume.", "tier": "mvp", "days": [12, 22], "risk": "high" },
+    { "id": "connection-pooler", "name": "Multi-tenant transaction pooler (Supavisor-style)", "description": "Serverless-safe Postgres connection multiplexing, TLS termination and per-tenant routing.", "tier": "parity", "days": [10, 18], "risk": "high" },
+    { "id": "edge-functions", "name": "Multi-tenant Deno/V8 edge function runtime", "description": "Sandboxed TypeScript function deployment, secrets injection and per-invocation isolation.", "tier": "parity", "days": [10, 18], "risk": "high" },
+    { "id": "branching-compliance", "name": "Preview database branching, SOC 2 & HIPAA controls", "description": "Git-PR ephemeral database branches, read replicas, IP allowlists and enterprise audit trails.", "tier": "parity", "days": [12, 22], "risk": "high" }
+  ],
+  "foundationDays": [3, 6],
+  "hardProblems": [
+    { "title": "Multi-tenant Postgres fleet operations at low unit cost", "detail": "Hosting hundreds of thousands of small/free Postgres databases requires fast suspend/resume, automated EBS volume resizing, WAL archival, safe major upgrades and protecting the fleet from rogue queries.", "type": "scale", "difficulty": "extreme", "evidence": ["F4", "F5"] },
+    { "title": "Applying Row-Level Security to real-time change streams", "detail": "Postgres logical replication emits raw WAL rows without user context. Authorising every changed row against arbitrary RLS policies for thousands of concurrent WebSocket clients without crushing the database is genuinely tough.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Multi-tenant serverless connection pooling", "detail": "Serverless functions open thousands of short-lived Postgres connections; building a rock-solid transaction pooler that handles prepared statements, IPv4/IPv6 routing and tenant isolation is serious systems work.", "type": "engineering", "difficulty": "high", "evidence": ["F4"] }
+  ],
+  "moat": [
+    "Massive developer brand and seamless integrated UX over vanilla PostgreSQL",
+    "Battle-tested multi-region cloud control plane and generous free-tier funnel",
+    "Rich ecosystem of guides, templates and AI-coding-agent defaults targeting Supabase"
+  ],
+  "platforms": [
+    { "name": "AWS (EC2, EBS, S3)", "role": "Underlying compute, block storage and object storage for hosted projects", "risk": "EBS IOPS/snapshot costs and regional availability zone outages affect hosted tenants directly.", "evidence": [] },
+    { "name": "PostgreSQL ecosystem", "role": "Core database engine and extension compatibility", "risk": "Major Postgres upgrades require coordinating dozens of third-party C/Rust extensions.", "evidence": ["F2"] }
+  ],
+  "stack": [
+    { "layer": "Marketing / docs edge", "choice": "Vercel", "label": "observed", "reason": "Response headers on supabase.com show server: Vercel, x-vercel-cache: HIT and HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Core database & API", "choice": "PostgreSQL + PostgREST (Haskell)", "label": "stated", "reason": "Supabase's open-source repo composes vanilla PostgreSQL with PostgREST for instant REST APIs.", "evidence": ["F2"] },
+    { "layer": "Realtime & Pooler", "choice": "Elixir / Phoenix (Realtime & Supavisor)", "label": "stated", "reason": "Supabase builds both its Realtime WebSocket server and Supavisor connection pooler in Elixir.", "evidence": ["F3", "F4"] },
+    { "layer": "Auth & Edge Functions", "choice": "Go (GoTrue) & Deno (Edge Runtime)", "label": "stated", "reason": "Supabase Auth is built on GoTrue in Go, and Edge Functions run on Supabase's open-source Deno runtime.", "evidence": ["F2", "F5"] },
+    { "layer": "Studio dashboard", "choice": "Next.js & TypeScript", "label": "stated", "reason": "Supabase Studio is open-source in the main monorepo as a Next.js web application.", "evidence": ["F2"] }
+  ],
+  "alternatives": [
+    { "name": "Supabase (Self-Hosted)", "url": "https://github.com/supabase/supabase", "license": "Apache-2.0", "covers": "The exact same Postgres, PostgREST, GoTrue, Realtime, Storage and Studio stack run via Docker or Kubernetes.", "missing": "Managed multi-project cloud control plane, automatic PITR orchestration and hosted global edge functions.", "selfHostable": true },
+    { "name": "PocketBase", "url": "https://github.com/pocketbase/pocketbase", "license": "MIT", "covers": "Single Go binary with embedded SQLite, real-time subscriptions, auth, file storage and admin UI.", "missing": "PostgreSQL ecosystem, extensions (PostGIS/pgvector) and horizontal multi-node scale.", "selfHostable": true },
+    { "name": "Appwrite", "url": "https://github.com/appwrite/appwrite", "license": "BSD-3-Clause", "covers": "Self-hostable BaaS with auth, databases, storage, functions, messaging and multi-language SDKs.", "missing": "Direct raw SQL / native PostgreSQL access and pg_dump portability.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "yes", "note": "Every project is a standard PostgreSQL database with direct connection strings, pg_dump exports and S3-compatible storage.", "evidence": ["F2", "F8"] },
+    "api": { "status": "yes", "note": "Auto-generated REST/GraphQL data APIs, direct Postgres wire protocol and a public Management API.", "evidence": ["F2", "F6"] },
+    "planGated": { "status": "no", "note": "Direct Postgres access, pg_dump exports and APIs are available on every plan including Free and self-hosted.", "evidence": ["F7", "F8"] },
+    "openFormats": { "status": "yes", "note": "Standard SQL dumps, JSON APIs and standard object-storage files with zero proprietary database format.", "evidence": ["F8"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 95 },
+    { "name": "PostgreSQL", "category": "Database", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://supabase.com/", "kind": "headers", "title": "Response headers for supabase.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://github.com/supabase/supabase", "kind": "repo", "title": "supabase/supabase GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://github.com/supabase/realtime", "kind": "repo", "title": "supabase/realtime GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://github.com/supabase/supavisor", "kind": "repo", "title": "supabase/supavisor GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://github.com/supabase/edge-runtime", "kind": "repo", "title": "supabase/edge-runtime GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://supabase.com/docs/reference/api/introduction", "kind": "api", "title": "Supabase Management API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://supabase.com/pricing", "kind": "pricing", "title": "Supabase Pricing & Compliance", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S8", "url": "https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore", "kind": "docs", "title": "Postgres backup, restore & pg_dump — Supabase Docs", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Supabase hosts its main web site on Vercel with HSTS preload enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Supabase is an Apache-2.0 open-source platform built around PostgreSQL, PostgREST, GoTrue auth, Storage and a Next.js Studio.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F3", "claim": "Supabase Realtime is an Elixir/Phoenix server that streams Postgres changes, Broadcast and Presence over WebSockets.", "sourceId": "S3", "label": "stated", "topic": "stack" },
+    { "id": "F4", "claim": "Supabase developed Supavisor, a scalable cloud-native Elixir connection pooler for multi-tenant Postgres fleets.", "sourceId": "S4", "label": "stated", "topic": "scale" },
+    { "id": "F5", "claim": "Supabase Edge Functions execute TypeScript on an open-source Deno-based isolate runtime.", "sourceId": "S5", "label": "stated", "topic": "stack" },
+    { "id": "F6", "claim": "Supabase exposes a public Management REST API to provision and manage projects, domains and secrets programmatically.", "sourceId": "S6", "label": "stated", "topic": "api" },
+    { "id": "F7", "claim": "SOC 2 compliance is included on paid plans and HIPAA BAAs are available as an Enterprise add-on; core Postgres APIs are available on Free.", "sourceId": "S7", "label": "stated", "topic": "security" },
+    { "id": "F8", "claim": "Users can connect directly to Postgres and export full schemas and data using standard pg_dump tooling.", "sourceId": "S8", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal cloud control-plane orchestration code is proprietary and separate from the open-source self-hosted stack.",
+    "Exact per-region hardware mix and fleet count on AWS are not publicly disclosed."
+  ]
+}

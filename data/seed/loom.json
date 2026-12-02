@@ -1,0 +1,102 @@
+{
+  "slug": "loom",
+  "name": "Loom",
+  "domain": "loom.com",
+  "url": "https://www.loom.com",
+  "category": "Video",
+  "tagline": "Async screen-and-camera video messaging platform with instant link sharing, browser/desktop recording, transcripts, trimming and viewer comments.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "compose",
+    "headline": "Compose Mux, Whisper and MediaRecorder; own the UX",
+    "rationale": "Loom's magic is zero-friction capture-to-link latency: stop recording and a playable URL is already on your clipboard. You do not need to build your own FFmpeg transcoding farm or adaptive HLS CDN from scratch—compose Mux (or Cloudflare Stream) for chunked ingest and streaming, Whisper/Deepgram for transcripts and a clean Electron/browser recorder, then spend your energy on capture reliability and team workflows.",
+    "bestFor": "Teams building async video updates inside a vertical product (sales outreach, customer support, bug reporting, onboarding) who want embedded recording without per-seat Loom licenses.",
+    "notFor": "Competing on general-purpose desktop screen recording against Loom (Atlassian) while carrying raw video egress costs on a generous free tier."
+  },
+  "dimensions": {
+    "data": { "score": 3, "reason": "Large binary video blobs, multi-bitrate HLS segments, thumbnails, time-coded transcripts, chapter markers and viewer analytics.", "evidence": ["F3", "F5"] },
+    "integrations": { "score": 2, "reason": "oEmbed unfurling in Slack/Jira/Linear/Notion and a lightweight Record/Embed SDK rather than deep bi-directional enterprise sync.", "evidence": ["F4"] },
+    "realtime": { "score": 3, "reason": "Streaming chunked upload while the user is still recording so the video is playable seconds after hitting Stop, plus low-latency audio/video sync.", "evidence": ["F3"] },
+    "compliance": { "score": 3, "reason": "Internal screen recordings routinely capture credentials, customer PII and unreleased roadmaps; enterprise teams expect SSO, workspace privacy and link expiry.", "evidence": ["F6"] },
+    "domain": { "score": 2, "reason": "Chunked media upload, adaptive bitrate ladder generation, non-destructive browser trimming and filler-word transcript alignment.", "evidence": ["F3", "F5"] },
+    "frontend": { "score": 3, "reason": "Reliable screen+camera+mic capture with picture-in-picture bubble, audio level meters, timeline trimmer and time-stamped emoji/comment player.", "evidence": ["F3"] },
+    "infra": { "score": 4, "reason": "Resumable multipart upload pipelines, fast GPU/CPU transcoding, global video CDN egress and predictable storage lifecycle management.", "evidence": ["F1", "F2"] }
+  },
+  "coreScope": "A browser screen-and-camera recorder using MediaRecorder that uploads chunks as you record, transcodes to HLS/MP4 via Mux or Cloudflare Stream and immediately copies a shareable player URL.",
+  "mvpScope": "Desktop recorder with floating camera bubble, resumable offline-safe uploads, automated speech-to-text transcripts and chapters, non-destructive trim/stitch editor, time-coded comments, viewer counts and password/workspace privacy.",
+  "biggestUncertainty": "Desktop capture reliability across macOS screen-recording permissions, dual-DPI monitors, Bluetooth mic drift and keeping video storage/egress margins healthy.",
+  "components": [
+    { "id": "auth-workspaces", "name": "Workspaces, folders & link privacy controls", "description": "Team accounts, public/workspace/password-protected links and viewer permission checks.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "web-recorder", "name": "Browser screen + webcam recorder", "description": "getDisplayMedia + webcam PiP compositing, mic selector and resilient chunked MediaRecorder capture.", "tier": "core", "days": [4, 7], "risk": "medium" },
+    { "id": "chunked-ingest-hls", "name": "Streaming upload & HLS transcoding pipeline", "description": "Tus/multipart uploads during recording feeding Mux/Cloudflare Stream or FFmpeg workers for instant playback.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "player-oembed", "name": "Shareable video player & oEmbed unfurling", "description": "HLS player with speed controls, animated GIF thumbnails, clipboard auto-copy and Slack/Notion oEmbed tags.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "transcripts-captions", "name": "Automated transcripts, captions & search", "description": "Whisper/Deepgram word-level timestamps, WebVTT captions, clickable transcript scrubbing and AI summaries.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "comments-reactions", "name": "Time-stamped comments, emoji reactions & analytics", "description": "Timeline-anchored threads, viewer retention heatmaps, unique viewer logs and CTA buttons.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "trim-edit", "name": "Browser timeline trimmer & silence/filler removal", "description": "Non-destructive EDL cut lists (or server-side re-muxing) plus transcript-driven clip editing.", "tier": "mvp", "days": [5, 10], "risk": "high" },
+    { "id": "desktop-app", "name": "Native macOS/Windows recorder app", "description": "System-audio capture, global hotkeys, floating OS-level camera overlay and crash-safe local recovery.", "tier": "parity", "days": [12, 22], "risk": "high" },
+    { "id": "chrome-extension-sdk", "name": "Chrome extension & embeddable Record SDK", "description": "One-click browser capture extension plus an embeddable recorder SDK for third-party web apps.", "tier": "parity", "days": [6, 11], "risk": "medium" },
+    { "id": "enterprise-governance", "name": "SAML SSO, retention policies & bulk admin", "description": "Enterprise SSO, SCIM, custom domains, video expiration rules and audit trails.", "tier": "parity", "days": [5, 9], "risk": "medium" }
+  ],
+  "foundationDays": [3, 5],
+  "hardProblems": [
+    { "title": "Instant playback after stopping a long recording", "detail": "Waiting minutes to upload and encode a 20-minute 4K screencast destroys the magic. You must stream chunks during capture, handle mid-recording Wi-Fi drops and serve a fast mezzanine stream while adaptive HLS renditions finish.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Cross-OS desktop capture, system audio and A/V drift", "detail": "macOS ScreenCaptureKit permissions, Windows display scaling, Bluetooth headset sample-rate shifts and keeping webcam audio synced over 45 minutes produce endless device-specific bug reports.", "type": "platform", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Video storage and CDN bandwidth unit economics", "detail": "Free users upload gigabytes of uncompressed screen captures and embed them across company wikis; controlling egress, codec efficiency and lifecycle tiering makes or breaks gross margins.", "type": "scale", "difficulty": "medium", "evidence": ["F1", "F6"] }
+  ],
+  "moat": [
+    "Frictionless instant-link habit and native desktop/Chrome capture reliability",
+    "Deep Atlassian ecosystem distribution across Jira, Confluence and Trello",
+    "Viral recipient loop: every shared Loom exposes teammates and customers to the product"
+  ],
+  "platforms": [
+    { "name": "macOS / Windows capture APIs & Chrome extensions", "role": "Screen, webcam and system-audio recording surfaces", "risk": "OS permission prompts, Manifest V3 extension limits and breaking ScreenCaptureKit updates.", "evidence": ["F3"] },
+    { "name": "AWS (CloudFront / S3 / media pipeline)", "role": "Video asset storage, transcoding and global playback delivery", "risk": "Bandwidth egress bills scale linearly with viral/embedded video views.", "evidence": ["F1", "F2"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Amazon CloudFront in front of Vercel (marketing)", "label": "observed", "reason": "loom.com responds from CloudFront with HSTS preload, and www.loom.com serves from Vercel behind CloudFront.", "evidence": ["F1", "F2"] },
+    { "layer": "Video ingest & streaming", "choice": "Chunked upload + HLS/MP4 transcoding pipeline", "label": "inferred", "reason": "Instant share links and adaptive playback require multipart streaming uploads and cloud transcoding workers.", "evidence": ["F3"] },
+    { "layer": "Speech & AI layer", "choice": "ASR transcription + LLM summarisation", "label": "stated", "reason": "Loom automatically generates searchable transcripts, captions, chapters and summaries for recordings.", "evidence": ["F5"] },
+    { "layer": "Desktop & browser capture", "choice": "Native/Electron desktop app + Chrome extension", "label": "stated", "reason": "Loom distributes desktop apps for macOS/Windows alongside a Chrome extension and web recorder.", "evidence": ["F3"] },
+    { "layer": "Database", "choice": "PostgreSQL + object storage (S3)", "label": "inferred", "reason": "Relational workspace/comment/analytics metadata paired with S3 for video blobs.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Cap", "url": "https://github.com/CapSoftware/Cap", "license": "MIT", "covers": "Open-source Loom alternative with native Rust/Tauri desktop recorder, instant shareable links and self-hostable S3 storage.", "missing": "Loom's enterprise Atlassian suite integration and mature AI editing features.", "selfHostable": true },
+    { "name": "Screenity", "url": "https://github.com/alyssaxuu/screenity", "license": "GPL-3.0", "covers": "Privacy-friendly open-source Chrome screen and camera recorder with annotations and local MP4/WebM export.", "missing": "Cloud hosting, instant share URLs, team workspaces and collaborative comments.", "selfHostable": true },
+    { "name": "OBS Studio", "url": "https://github.com/obsproject/obs-studio", "license": "GPL-2.0", "covers": "Rock-solid cross-platform screen, camera and system audio recording with scene composition.", "missing": "Instant cloud upload, share links, browser transcripts and team collaboration.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Individual videos can be downloaded as MP4 files, but there is no single open bulk export bundling all workspace videos, comments, reactions and chapters.", "evidence": ["F7"] },
+    "api": { "status": "partial", "note": "Loom provides oEmbed and Embed/Record SDKs, rather than a full workspace data-portability REST API.", "evidence": ["F4"] },
+    "planGated": { "status": "yes", "note": "The Starter (free) plan caps recordings at 5 minutes and 25 videos, while unlimited length, AI tools, custom branding and enterprise admin features require paid plans.", "evidence": ["F6"] },
+    "openFormats": { "status": "partial", "note": "Video files download as standard MP4, though time-stamped comments, reactions, CTAs and chapter metadata are not bundled in an open interchange format.", "evidence": ["F7"] }
+  },
+  "detectedTech": [
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 },
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://loom.com/", "kind": "headers", "title": "Response headers for loom.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://www.loom.com/", "kind": "headers", "title": "Response headers for www.loom.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://www.loom.com/screen-recorder", "kind": "docs", "title": "Loom Desktop, Chrome & Web Screen Recorder", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://dev.loom.com/", "kind": "api", "title": "Loom Developer & Embed SDK documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://www.loom.com/ai", "kind": "docs", "title": "Loom AI transcripts, chapters & editing", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://www.loom.com/pricing", "kind": "pricing", "title": "Loom Pricing & Plan Limits", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://support.loom.com/hc/en-us/articles/360002236238-How-to-download-a-video", "kind": "docs", "title": "How to download a video — Loom Help Center", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Loom's apex domain responds via Amazon CloudFront with HSTS preload enabled.", "quote": "server: CloudFront … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "www.loom.com is hosted on Vercel behind Amazon CloudFront.", "quote": "server: Vercel … x-vercel-cache: HIT … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Loom offers macOS, Windows, Chrome extension and web screen-and-camera recorders that produce instant shareable video links.", "sourceId": "S3", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Loom exposes oEmbed support and developer SDKs for embedding players and recording flows in external web apps.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F5", "claim": "Loom generates automated transcripts, captions, chapters, filler-word removal and video summaries.", "sourceId": "S5", "label": "stated", "topic": "feature" },
+    { "id": "F6", "claim": "Loom's free Starter tier limits users to 25 videos and 5-minute recordings, with AI features and enterprise SSO/admin controls on paid plans.", "sourceId": "S6", "label": "stated", "topic": "pricing" },
+    { "id": "F7", "claim": "Users can download individual recordings as MP4 files from the video page.", "sourceId": "S7", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal transcoding vendor/cluster details and storage retention cost structure are not public.",
+    "Availability of enterprise bulk migration tools through Atlassian support was not verified."
+  ]
+}

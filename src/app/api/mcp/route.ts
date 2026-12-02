@@ -1,0 +1,169 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getTeardown, listSummaries } from "@/lib/repo";
+import { checkStack } from "@/lib/stack-detector";
+import { DIFFICULTY_LABELS, lockInScore, overallScore, tierDays } from "@/lib/scoring";
+import { buildAgentsMd } from "@/lib/kickoff";
+
+/**
+ * Streamable HTTP JSON-RPC 2.0 MCP endpoint for AI agents (Claude Code, Cursor, Antigravity).
+ * Implements initialize, tools/list, tools/call, and ping so any MCP HTTP client can connect directly.
+ */
+
+const TOOLS = [
+  {
+    name: "search_teardowns",
+    description: "Search Rebuildable's directory of software teardowns by keyword, category, or max difficulty score.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Search term (e.g. 'notion', 'chat', 'analytics')" },
+        category: { type: "string", description: "Optional category filter" },
+        maxScore: { type: "integer", minimum: 1, maximum: 5, description: "Optional max rebuild difficulty (1-5)" },
+      },
+    },
+  },
+  {
+    name: "get_teardown",
+    description: "Get the complete evidence-cited teardown for a product slug, including dimensions, hard problems, components, stack, OSS alternatives, and lock-in signals.",
+    inputSchema: {
+      type: "object",
+      required: ["slug"],
+      properties: { slug: { type: "string", description: "Teardown slug, e.g. 'notion', 'figma', 'calendly'" } },
+    },
+  },
+  {
+    name: "compare_teardowns",
+    description: "Compare two software teardowns side by side across all 7 engineering dimensions, MVP timelines, and data portability.",
+    inputSchema: {
+      type: "object",
+      required: ["slugA", "slugB"],
+      properties: {
+        slugA: { type: "string" },
+        slugB: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "get_agents_md",
+    description: "Generate a tailored AGENTS.md starter plan & task breakdown for building an original MVP inspired by a product.",
+    inputSchema: {
+      type: "object",
+      required: ["slug"],
+      properties: {
+        slug: { type: "string" },
+        tier: { type: "string", enum: ["core", "mvp", "parity"], default: "mvp" },
+        teamSize: { type: "integer", minimum: 1, maximum: 20, default: 1 },
+      },
+    },
+  },
+  {
+    name: "check_website_stack",
+    description: "Politely inspect a public website's homepage, headers, DNS and security headers to detect its visible tech stack.",
+    inputSchema: {
+      type: "object",
+      required: ["url"],
+      properties: { url: { type: "string", description: "Public website URL or hostname" } },
+    },
+  },
+];
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  if (name === "search_teardowns") {
+    const q = String(args.query || "").toLowerCase();
+    const cat = String(args.category || "").toLowerCase();
+    const maxScore = typeof args.maxScore === "number" ? args.maxScore : 5;
+    const all = await listSummaries();
+    const hits = all.filter(
+      (i) =>
+        i.score <= maxScore &&
+        (!cat || i.category.toLowerCase() === cat) &&
+        (!q || i.name.toLowerCase().includes(q) || i.slug.includes(q) || i.tagline.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)),
+    );
+    return { count: hits.length, results: hits };
+  }
+  if (name === "get_teardown") {
+    const t = await getTeardown(String(args.slug || "").toLowerCase());
+    if (!t) throw new Error(`Teardown "${args.slug}" not found`);
+    return {
+      ...t,
+      computed: {
+        score: overallScore(t),
+        label: DIFFICULTY_LABELS[overallScore(t)],
+        coreDays: tierDays(t, "core"),
+        mvpDays: tierDays(t, "mvp"),
+        parityDays: tierDays(t, "parity"),
+        portabilityScore: lockInScore(t),
+      },
+    };
+  }
+  if (name === "compare_teardowns") {
+    const [a, b] = await Promise.all([getTeardown(String(args.slugA || "").toLowerCase()), getTeardown(String(args.slugB || "").toLowerCase())]);
+    if (!a || !b) throw new Error("One or both slugs not found");
+    return {
+      a: { slug: a.slug, name: a.name, score: overallScore(a), mvpDays: tierDays(a, "mvp"), portability: lockInScore(a), dimensions: a.dimensions, verdict: a.verdict.headline },
+      b: { slug: b.slug, name: b.name, score: overallScore(b), mvpDays: tierDays(b, "mvp"), portability: lockInScore(b), dimensions: b.dimensions, verdict: b.verdict.headline },
+    };
+  }
+  if (name === "get_agents_md") {
+    const t = await getTeardown(String(args.slug || "").toLowerCase());
+    if (!t) throw new Error(`Teardown "${args.slug}" not found`);
+    const tier = (["core", "mvp", "parity"].includes(String(args.tier)) ? String(args.tier) : "mvp") as "core" | "mvp" | "parity";
+    const teamSize = typeof args.teamSize === "number" ? args.teamSize : 1;
+    return buildAgentsMd(t, { tier, teamSize });
+  }
+  if (name === "check_website_stack") {
+    return await checkStack(String(args.url || ""));
+  }
+  throw new Error(`Unknown tool: ${name}`);
+}
+
+export async function GET() {
+  return NextResponse.json({
+    name: "rebuildable-mcp",
+    version: "1.0.0",
+    protocolVersion: "2024-11-05",
+    transport: "http-jsonrpc",
+    endpoint: "/api/mcp",
+    tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
+    return NextResponse.json({ jsonrpc: "2.0", id: body?.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request" } }, { status: 400 });
+  }
+  const { id, method, params } = body;
+
+  if (method === "initialize") {
+    return NextResponse.json({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        protocolVersion: "2024-11-05",
+        capabilities: { tools: {} },
+        serverInfo: { name: "rebuildable", version: "1.0.0" },
+      },
+    });
+  }
+  if (method === "ping" || method === "notifications/initialized") {
+    return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result: {} });
+  }
+  if (method === "tools/list") {
+    return NextResponse.json({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
+  }
+  if (method === "tools/call") {
+    try {
+      const data = await callTool(String(params?.name || ""), (params?.arguments ?? {}) as Record<string, unknown>);
+      const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+      return NextResponse.json({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } });
+    } catch (e) {
+      return NextResponse.json({
+        jsonrpc: "2.0",
+        id,
+        result: { isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : "Tool error" }] },
+      });
+    }
+  }
+  return NextResponse.json({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } }, { status: 404 });
+}

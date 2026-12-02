@@ -1,0 +1,105 @@
+{
+  "slug": "stripe",
+  "name": "Stripe",
+  "domain": "stripe.com",
+  "url": "https://stripe.com",
+  "category": "Finance",
+  "tagline": "Programmable payments, billing, marketplace payouts, fraud detection and financial infrastructure APIs spanning global card and bank rails.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "dont",
+    "headline": "Don't rebuild Stripe; orchestrate existing rails",
+    "rationale": "Stripe's code is impressive, but its deepest moat is non-software: direct acquiring licenses, bank partnerships in 45+ countries, card-network certifications, PCI-DSS Level 1 vaults, KYC/AML underwriting teams and decades of fraud-training data. You can build a payment orchestrator or billing layer on top of processors in weeks, but rebuilding the underlying payment processor yourself takes years and tens of millions in regulatory capital.",
+    "bestFor": "Building a payment router, subscription billing engine (like Lago) or vertical fintech UX layered on top of licensed payment rails.",
+    "notFor": "Trying to replace Stripe's acquiring, card-vaulting, global payout and dispute-handling stack from scratch as a small engineering team."
+  },
+  "dimensions": {
+    "data": { "score": 5, "reason": "Immutable double-entry financial ledgers, idempotent payment state machines, multi-currency reconciliation and zero-loss audit trails across billions of transactions.", "evidence": ["F2", "F4"] },
+    "integrations": { "score": 5, "reason": "Direct ISO-8583 connections to Visa/Mastercard/Amex, dozens of local bank rails (ACH, SEPA, UPI, Pix, iDEAL), tax engines and global KYC providers.", "evidence": ["F3"] },
+    "realtime": { "score": 4, "reason": "Sub-second payment authorisation, synchronous ML fraud scoring (Radar), webhook delivery guarantees and 99.999% uptime targets.", "evidence": ["F5"] },
+    "compliance": { "score": 5, "reason": "PCI-DSS Level 1, money-transmitter/e-money licenses across jurisdictions, PSD2 Strong Customer Authentication, sanctions screening and AML/KYC.", "evidence": ["F3", "F7"] },
+    "domain": { "score": 5, "reason": "Settlement timing, FX conversion, chargeback representment, split marketplace payouts (Connect), proration/metering math and network tokenisation.", "evidence": ["F3", "F6"] },
+    "frontend": { "score": 3, "reason": "PCI-isolated Stripe Elements iframes, Checkout flows, Payment Links and a rich merchant dashboard with SQL reporting.", "evidence": ["F2"] },
+    "infra": { "score": 5, "reason": "Multi-region active-active failover, strict idempotency layers, isolated cardholder data environments (CDE) and zero-downtime API version pinning.", "evidence": ["F2", "F4"] }
+  },
+  "coreScope": "A merchant API and sandboxed payment gateway wrapper supporting card tokenisation via a licensed acquirer, idempotent charges, refunds and signed webhooks.",
+  "mvpScope": "Double-entry ledger, hosted checkout, recurring subscriptions with dunning and proration, dispute tracking, multi-currency reporting and an open-source payment orchestration layer across two PSPs.",
+  "biggestUncertainty": "How long bank sponsorship, PCI-DSS Level 1 QSA certification, money-transmitter licensing and fraud underwriting take—usually measured in years, not developer days.",
+  "components": [
+    { "id": "api-idempotency", "name": "Versioned REST API & idempotency layer", "description": "API keys, request signing, atomic idempotency keys, date-pinned response transformers and rate limiting.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "double-entry-ledger", "name": "Immutable double-entry financial ledger", "description": "Append-only journal entries, multi-currency balances, pending/available funds and reconciliation checks.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "psp-connector", "name": "Licensed acquirer / PSP routing adapter", "description": "Unified payment intent state machine (authorize, capture, void, refund) over an existing acquirer rail.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "checkout-elements", "name": "Hosted checkout & isolated card iframes", "description": "PCI-scoped card input fields, 3DS2 challenge flows, Apple Pay/Google Pay and payment links.", "tier": "core", "days": [6, 12], "risk": "high" },
+    { "id": "webhooks-dashboard", "name": "Reliable webhooks & merchant dashboard", "description": "Exponential-backoff signed webhooks, event replay logs, CSV exports and merchant operations UI.", "tier": "mvp", "days": [5, 8], "risk": "medium" },
+    { "id": "subscriptions-billing", "name": "Subscriptions, metering, invoices & dunning", "description": "Proration math, usage-based billing, tax hooks, smart retry schedules and PDF invoice generation.", "tier": "mvp", "days": [10, 18], "risk": "high" },
+    { "id": "disputes-risk", "name": "Chargeback workflow & rules-based fraud checks", "description": "Velocity checks, AVS/CVC scoring, blocklists and evidence submission flows for card disputes.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "connect-payouts", "name": "Marketplace split payouts & KYC onboarding", "description": "Multi-party fund splits, sub-merchant balances, KYC/KYB verification workflows and tax form reporting.", "tier": "parity", "days": [15, 28], "risk": "high" },
+    { "id": "pci-card-vault", "name": "PCI-DSS Level 1 card vault & network tokens", "description": "HSM-backed PAN encryption, isolated CDE network, card-account updater and Visa/MC tokenisation.", "tier": "parity", "days": [25, 45], "risk": "high" },
+    { "id": "direct-acquiring", "name": "Direct card-network acquiring & global bank rails", "description": "ISO-8583 switches, regional settlement clearing, FX treasury and multi-country financial licensing.", "tier": "parity", "days": [60, 120], "risk": "high" }
+  ],
+  "foundationDays": [5, 9],
+  "hardProblems": [
+    { "title": "Regulatory licensing, bank sponsorship and PCI-DSS Level 1", "detail": "Software cannot bypass money-transmitter licenses, acquiring bank agreements, reserve capital requirements and annual PCI QSA audits across every market you want to settle in.", "type": "legal", "difficulty": "extreme", "evidence": ["F3", "F7"] },
+    { "title": "Zero-error financial ledger and idempotency under failure", "detail": "Network timeouts mid-authorisation cannot double-charge a buyer or lose a cent during settlement reconciliation across currencies, partial refunds and chargebacks.", "type": "data", "difficulty": "extreme", "evidence": ["F2", "F4"] },
+    { "title": "Fraud detection and underwriting risk at scale", "detail": "Every merchant you onboard exposes you to chargeback fraud and money-laundering liability; Stripe Radar's accuracy comes from training across hundreds of millions of global cards.", "type": "network-effects", "difficulty": "extreme", "evidence": ["F5"] }
+  ],
+  "moat": [
+    "Global financial licenses, direct card-network acquiring and local payment rails in 45+ countries",
+    "Network-wide fraud training data powering Radar and adaptive acceptance",
+    "Gold-standard developer experience, SDKs and backwards-compatible API versioning"
+  ],
+  "platforms": [
+    { "name": "Visa / Mastercard / Amex & sponsoring banks", "role": "Card clearing, interchange settlement and dispute arbitration", "risk": "Scheme rule changes, compliance fines, rolling reserves and lengthy certification cycles.", "evidence": ["F3"] },
+    { "name": "AWS", "role": "Core cloud compute and isolated payment infrastructure", "risk": "Strict multi-region availability and PCI segmentation requirements.", "evidence": [] }
+  ],
+  "stack": [
+    { "layer": "Web server / edge", "choice": "nginx", "label": "observed", "reason": "Response headers on stripe.com show server: nginx with 2-year HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Core API runtime", "choice": "Ruby with Sorbet static typing + Go / Java services", "label": "stated", "reason": "Stripe built and open-sourced Sorbet to type-check its large Ruby monolith alongside Go and Java infrastructure services.", "evidence": ["F4"] },
+    { "layer": "API design", "choice": "Date-versioned REST API with mandatory idempotency", "label": "stated", "reason": "Stripe engineering publicly documented its backwards-compatible API versioning and idempotency architecture.", "evidence": ["F2"] },
+    { "layer": "Fraud & ML", "choice": "Real-time ML scoring pipeline (Radar)", "label": "stated", "reason": "Stripe documents synchronous machine-learning fraud scoring evaluated on every transaction.", "evidence": ["F5"] },
+    { "layer": "Database & ledger", "choice": "Sharded MongoDB / internal Ledger & Postgres", "label": "inferred", "reason": "Stripe historically scaled document stores alongside specialised immutable ledger services for accounting correctness.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Hyperswitch", "url": "https://github.com/juspay/hyperswitch", "license": "Apache-2.0", "covers": "Open-source Rust payment switch and unified API routing across 50+ existing PSPs and acquirers.", "missing": "Direct acquiring licenses, built-in bank settlement and Stripe Radar's network fraud dataset.", "selfHostable": true },
+    { "name": "Lago", "url": "https://github.com/getlago/lago", "license": "AGPL-3.0 (with commercial EE)", "covers": "Open-source usage-based metering, subscriptions, invoicing and proration (replaces Stripe Billing).", "missing": "Payment processing rails itself—still relies on a PSP to move money.", "selfHostable": true },
+    { "name": "Kill Bill", "url": "https://github.com/killbill/killbill", "license": "Apache-2.0", "covers": "Mature open-source subscription billing and multi-gateway payment orchestration platform.", "missing": "Modern developer UX, hosted Checkout polish and built-in acquiring.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Transactions, customers and invoices export cleanly via CSV and API, but migrating vaulted card PANs to another processor requires a coordinated PCI-DSS Level 1 data transfer.", "evidence": ["F7", "F8"] },
+    "api": { "status": "yes", "note": "Industry-leading REST API, official SDKs in 8+ languages and comprehensive event webhooks.", "evidence": ["F2"] },
+    "planGated": { "status": "partial", "note": "Core REST API, webhooks and Dashboard CSV exports have no plan gates, while Stripe Sigma SQL queries and Data Pipeline warehouse sync are paid add-ons.", "evidence": ["F8"] },
+    "openFormats": { "status": "yes", "note": "Exports and API payloads use clean standard CSV and JSON schemas.", "evidence": ["F2", "F8"] }
+  },
+  "detectedTech": [
+    { "name": "nginx", "category": "Web server", "confidence": 100 },
+    { "name": "Ruby", "category": "Backend language", "confidence": 95 },
+    { "name": "Sorbet", "category": "Type checker", "confidence": 95 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://stripe.com/", "kind": "headers", "title": "Response headers for stripe.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://stripe.com/blog/api-versioning", "kind": "blog", "title": "APIs as infrastructure: future-proofing Stripe with versioning", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://docs.stripe.com/payments/payment-methods/overview", "kind": "docs", "title": "Stripe Payment Methods & Global Rails", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://sorbet.org/", "kind": "docs", "title": "Sorbet: A fast, powerful type checker designed for Ruby (created at Stripe)", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://stripe.com/radar", "kind": "docs", "title": "Stripe Radar fraud prevention", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://docs.stripe.com/connect", "kind": "docs", "title": "Stripe Connect marketplace payments", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://docs.stripe.com/security/data-migrations/exports", "kind": "docs", "title": "PAN data exports & PCI compliance — Stripe Docs", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S8", "url": "https://docs.stripe.com/reports", "kind": "docs", "title": "Financial reports, CSV exports & Sigma — Stripe Docs", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Stripe serves its public web entrypoint via nginx with a two-year HSTS preload policy.", "quote": "server: nginx … strict-transport-security: max-age=63072000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Stripe maintains date-pinned backwards-compatible REST API versions, idempotency keys and isolated PCI payment UI components.", "sourceId": "S2", "label": "stated", "topic": "api" },
+    { "id": "F3", "claim": "Stripe supports global card networks and dozens of regional bank and wallet payment methods across regulated markets.", "sourceId": "S3", "label": "stated", "topic": "platform" },
+    { "id": "F4", "claim": "Stripe builds its core Ruby backend using Sorbet static typing alongside compiled backend services.", "sourceId": "S4", "label": "stated", "topic": "stack" },
+    { "id": "F5", "claim": "Stripe Radar runs real-time machine-learning fraud detection trained across transactions processed on the Stripe network.", "sourceId": "S5", "label": "stated", "topic": "feature" },
+    { "id": "F6", "claim": "Stripe Connect handles multi-party marketplace splits, sub-merchant KYC onboarding and global payouts.", "sourceId": "S6", "label": "stated", "topic": "feature" },
+    { "id": "F7", "claim": "Exporting raw customer card PAN data out of Stripe requires the receiving processor to hold PCI-DSS Level 1 attestation.", "sourceId": "S7", "label": "stated", "topic": "export" },
+    { "id": "F8", "claim": "Stripe provides Dashboard CSV exports and API access for all accounts, while SQL-based Sigma and Data Pipeline exports are paid products.", "sourceId": "S8", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal ledger storage topology and card-network switch latency figures are proprietary.",
+    "Exact country-by-country acquiring vs aggregator bank partner arrangements are not public."
+  ]
+}

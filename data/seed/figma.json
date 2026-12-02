@@ -1,0 +1,109 @@
+{
+  "slug": "figma",
+  "name": "Figma",
+  "domain": "figma.com",
+  "url": "https://www.figma.com",
+  "category": "Design",
+  "tagline": "Browser-based collaborative interface design, vector graphics, prototyping and design-system platform powered by a WebAssembly/WebGL canvas.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "dont",
+    "headline": "Don't rebuild Figma; fork Penpot or narrow scope",
+    "rationale": "Figma is not a React web app — it is a custom 2D graphics engine written in C++, compiled to WebAssembly and rendered over WebGL, paired with a fractional-indexed multiplayer sync server and a complex constraint/auto-layout solver. Rebuilding general-purpose UI design at 60 FPS with sub-pixel text shaping and component overrides is a multi-year systems engineering project; fork Penpot or build a constrained domain canvas instead.",
+    "bestFor": "Teams building a narrow visual editor (email templates, social graphics, diagramming) that can rely on HTML/SVG or CanvasKit without Figma's full design-system engine.",
+    "notFor": "Competing head-on with Figma for product design teams; file compatibility, design-system libraries and cross-functional designer/developer adoption form a massive moat."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "Scene graphs with tens of thousands of vector nodes, component instance overrides, design tokens/variables, version branching and binary snapshots.", "evidence": ["F3", "F5"] },
+    "integrations": { "score": 3, "reason": "Sandboxed plugin runtime, widget API, read-heavy REST API, webhooks and developer handoff integrations (Jira, GitHub, VS Code).", "evidence": ["F6", "F7"] },
+    "realtime": { "score": 5, "reason": "Multiplayer cursors, live vector dragging, concurrent property edits and conflict-free scene-graph convergence at 60 FPS across dozens of editors.", "evidence": ["F3"] },
+    "compliance": { "score": 4, "reason": "Holds unreleased product IP for global enterprises; requires SSO, org-wide library governance, branching permissions and audit logs.", "evidence": ["F8"] },
+    "domain": { "score": 5, "reason": "Vector networks, boolean geometry, custom OpenType/HarfBuzz text shaping, auto-layout constraint solving, component variants and interactive prototyping.", "evidence": ["F2", "F4"] },
+    "frontend": { "score": 5, "reason": "Custom C++/WASM/WebGL tile renderer, GPU shader pipelines, hit-testing, snapping guides, zoom/pan fluidity and sandboxed JS plugin execution.", "evidence": ["F2", "F6"] },
+    "infra": { "score": 4, "reason": "Stateful multiplayer document servers in Rust, horizontal Postgres sharding, real-time snapshot compaction and global CDN asset delivery.", "evidence": ["F3", "F5"] }
+  },
+  "coreScope": "A smooth WebGL/Canvas 2D editor supporting frames, rectangles, vector paths, text layers, zoom/pan, snapping and single-user JSON save/load.",
+  "mvpScope": "Multiplayer scene-graph sync with live cursors, vector editing, auto-layout frames, reusable components, comments, shareable preview links and PNG/SVG export.",
+  "biggestUncertainty": "Whether browser-native text metrics and off-the-shelf 2D libraries (Skia/CanvasKit) can match Figma's sub-pixel typography consistency and memory efficiency on huge files.",
+  "components": [
+    { "id": "scene-graph-model", "name": "Scene graph & undo/redo state engine", "description": "Hierarchical node tree with fractional ordering, transforms, fills, strokes and deterministic patches.", "tier": "core", "days": [7, 12], "risk": "high" },
+    { "id": "webgl-renderer", "name": "2D GPU canvas renderer & hit testing", "description": "WebGL/CanvasKit rendering loop with viewport culling, smooth zoom/pan, selection bounds and snapping guides.", "tier": "core", "days": [12, 22], "risk": "high" },
+    { "id": "vector-text-tools", "name": "Vector paths, boolean ops & text layout", "description": "Bezier pen tool, shape booleans and consistent multi-line OpenType text rendering across OSes.", "tier": "core", "days": [12, 24], "risk": "high" },
+    { "id": "auth-file-storage", "name": "Projects, file persistence & asset CDN", "description": "Teams, file permissions, binary/JSON checkpoint storage and image asset uploads.", "tier": "core", "days": [4, 7], "risk": "low" },
+    { "id": "multiplayer-sync", "name": "Real-time multiplayer sync server", "description": "Stateful WebSocket room servers applying CRDT/LWW property merges, presence cursors and snapshot compaction.", "tier": "mvp", "days": [10, 18], "risk": "high" },
+    { "id": "auto-layout", "name": "Auto-layout & responsive constraints", "description": "Flexbox-like nested layout solver for padding, gap, hug/fill sizing and pin constraints.", "tier": "mvp", "days": [8, 15], "risk": "high" },
+    { "id": "components-styles", "name": "Reusable components, overrides & shared styles", "description": "Master/instance inheritance, nested property overrides and cross-file library publishing.", "tier": "mvp", "days": [10, 18], "risk": "high" },
+    { "id": "export-comments", "name": "SVG/PNG/PDF export & pinned comments", "description": "Multi-scale raster/vector export pipeline and canvas-pinned review threads.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "prototyping-player", "name": "Interactive prototyping & smart animate", "description": "Node-to-node transition graph, triggers, overlays and spring-interpolated frame animation.", "tier": "parity", "days": [10, 18], "risk": "high" },
+    { "id": "variables-dev-mode", "name": "Design tokens/variables & Dev Mode inspection", "description": "Multi-mode token resolution (light/dark, breakpoints), CSS/SwiftUI/Compose codegen and frame diffs.", "tier": "parity", "days": [12, 20], "risk": "medium" },
+    { "id": "plugin-sandbox", "name": "Sandboxed plugin runtime & REST API", "description": "QuickJS/WASM plugin isolation exposing the scene graph plus read-only REST endpoints and webhooks.", "tier": "parity", "days": [12, 22], "risk": "high" }
+  ],
+  "foundationDays": [5, 9],
+  "hardProblems": [
+    { "title": "60 FPS rendering and text shaping in the browser", "detail": "DOM/SVG chokes on complex product files with 50,000+ nodes. Matching OS-independent typography, drop shadows, blurs and crisp vector zooming requires a native-grade 2D engine compiled to WASM/WebGL.", "type": "engineering", "difficulty": "extreme", "evidence": ["F2"] },
+    { "title": "Multiplayer scene-graph consistency with component overrides", "detail": "Concurrent edits to parent frames, fractional z-order, reparenting and master-component definitions can create cycles or broken overrides unless carefully modelled with CRDT-inspired rules.", "type": "engineering", "difficulty": "extreme", "evidence": ["F3"] },
+    { "title": "Design-system ecosystem and proprietary format gravity", "detail": "Organisations invest years building multi-brand component libraries, tokens and plugins inside Figma; switching tools means rewriting or losing living design systems.", "type": "network-effects", "difficulty": "extreme", "evidence": ["F6", "F9"] }
+  ],
+  "moat": [
+    "Proprietary .fig binary scene format with no lossless open interchange standard",
+    "Deep multi-year investment by companies in Figma component libraries, variables and plugins",
+    "Cross-functional collaboration loop connecting designers, PMs and engineers in one URL"
+  ],
+  "platforms": [
+    { "name": "WebGL / WebGPU & WebAssembly", "role": "Browser execution and GPU rendering surface", "risk": "Browser memory caps (WASM 4 GB limits), GPU driver quirks and Safari/Chrome rendering differences.", "evidence": ["F2"] },
+    { "name": "AWS (CloudFront / RDS / compute)", "role": "Global asset delivery, sharded databases and multiplayer servers", "risk": "Stateful document server orchestration and high data transfer on media-rich files.", "evidence": ["F1", "F5"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Amazon CloudFront", "label": "observed", "reason": "Response headers on figma.com and www.figma.com show CloudFront via/x-cache headers and HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Canvas engine", "choice": "C++ compiled to WebAssembly + WebGL", "label": "stated", "reason": "Figma engineering publicly documented its custom C++/WASM/WebGL rendering engine.", "evidence": ["F2"] },
+    { "layer": "Multiplayer backend", "choice": "Rust (migrated from TypeScript) over WebSockets", "label": "stated", "reason": "Figma documented rewriting performance-critical multiplayer server components in Rust.", "evidence": ["F3"] },
+    { "layer": "Database", "choice": "Horizontally partitioned PostgreSQL on AWS RDS", "label": "stated", "reason": "Figma engineering published its multi-year horizontal Postgres sharding architecture.", "evidence": ["F5"] },
+    { "layer": "Plugin sandbox", "choice": "QuickJS compiled to WebAssembly", "label": "stated", "reason": "Figma documented isolating third-party plugins using QuickJS inside WASM rather than raw iframes.", "evidence": ["F6"] },
+    { "layer": "App chrome", "choice": "TypeScript & React", "label": "inferred", "reason": "Toolbar panels, property inspectors and file browser sit in standard web UI around the WebGL canvas.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Penpot", "url": "https://github.com/penpot/penpot", "license": "MPL-2.0", "covers": "Multiplayer browser UI design, CSS Flex/Grid layout, design tokens, prototyping, SVG-native format and self-hosting.", "missing": "Figma's plugin ecosystem, massive-file WASM rendering speed and Variables/Dev Mode maturity.", "selfHostable": true },
+    { "name": "Excalidraw", "url": "https://github.com/excalidraw/excalidraw", "license": "MIT", "covers": "Fast multiplayer infinite canvas for diagrams, wireframes and collaborative sketching (comparable to FigJam).", "missing": "UI design systems, vector precision, auto-layout and developer handoff.", "selfHostable": true },
+    { "name": "tldraw", "url": "https://github.com/tldraw/tldraw", "license": "tldraw License (source-available, commercial watermark removal)", "covers": "Extensible React infinite-canvas SDK with multiplayer sync for building custom visual tools.", "missing": "Out-of-the-box UI design tool, components, prototyping and open-source OSI license.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Flattened SVG, PNG, JPG and PDF exports work for individual frames, but .fig files are proprietary and no open format preserves components, variables or auto-layout.", "evidence": ["F9"] },
+    "api": { "status": "partial", "note": "The public REST API is mostly read-only for inspecting files and exporting images; mutating designs requires running inside Figma's plugin runtime.", "evidence": ["F7"] },
+    "planGated": { "status": "yes", "note": "Variables REST API access is restricted to Enterprise plans and Dev Mode seats require paid plans.", "evidence": ["F7", "F8"] },
+    "openFormats": { "status": "no", "note": "Full-fidelity saves use Figma's proprietary binary .fig format; SVG exports strip design-system semantics.", "evidence": ["F9"] }
+  },
+  "detectedTech": [
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 },
+    { "name": "WebAssembly", "category": "Browser runtime", "confidence": 100 },
+    { "name": "WebGL", "category": "Graphics API", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://www.figma.com/", "kind": "headers", "title": "Response headers for www.figma.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://www.figma.com/blog/webassembly-cut-figmas-load-time-by-3x/", "kind": "blog", "title": "WebAssembly cut Figma's load time by 3x", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/", "kind": "blog", "title": "How Figma's multiplayer technology works", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://www.figma.com/blog/introducing-vector-networks/", "kind": "blog", "title": "Introducing Vector Networks", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/", "kind": "blog", "title": "How Figma's databases team lived to tell the scale", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://www.figma.com/blog/an-update-on-plugin-security/", "kind": "blog", "title": "An update on plugin security", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://www.figma.com/developers/api", "kind": "api", "title": "Figma REST API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S8", "url": "https://www.figma.com/pricing/", "kind": "pricing", "title": "Figma Pricing", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S9", "url": "https://help.figma.com/hc/en-us/articles/360040028114-Export-from-Figma", "kind": "docs", "title": "Export from Figma — Help Center", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Figma serves its web properties through Amazon CloudFront with HSTS preload enabled.", "quote": "via: 1.1 …cloudfront.net (CloudFront) … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Figma's core 2D rendering engine is written in C++ and compiled to WebAssembly driving WebGL.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F3", "claim": "Figma synchronises multiplayer edits through a central WebSocket server using CRDT-inspired property merging and fractional indexing, with core server pieces written in Rust.", "sourceId": "S3", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "Figma implements graph-based vector networks rather than traditional single-chain Bezier paths.", "sourceId": "S4", "label": "stated", "topic": "feature" },
+    { "id": "F5", "claim": "Figma stores application and file metadata in horizontally sharded PostgreSQL clusters on AWS.", "sourceId": "S5", "label": "stated", "topic": "scale" },
+    { "id": "F6", "claim": "Third-party Figma plugins execute inside a QuickJS runtime compiled to WebAssembly.", "sourceId": "S6", "label": "stated", "topic": "security" },
+    { "id": "F7", "claim": "Figma's REST API is primarily read-oriented for file inspection, comments and image exports, while the Variables REST API is restricted to Enterprise plans.", "sourceId": "S7", "label": "stated", "topic": "api" },
+    { "id": "F8", "claim": "SAML SSO, org-wide design system analytics and dedicated Dev Mode seats are paid tier features.", "sourceId": "S8", "label": "stated", "topic": "pricing" },
+    { "id": "F9", "claim": "Figma exports assets to PNG, JPG, SVG and PDF and saves local copies in its proprietary .fig file format.", "sourceId": "S9", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal details of Figma's binary .fig schema and incremental snapshot format are proprietary.",
+    "Exact server fleet size and WebGPU rollout status across browsers were not verified."
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "slug": "airtable",
+  "name": "Airtable",
+  "domain": "airtable.com",
+  "url": "https://www.airtable.com",
+  "category": "Productivity",
+  "tagline": "Collaborative cloud spreadsheet-database hybrid with typed columns, linked records, formulas, multiple views, automations and custom app interfaces.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork NocoDB or Baserow for relational grids",
+    "rationale": "Building a nice table grid is easy; building a collaborative relational database where non-technical users can mutate schemas live, write Excel-like formulas across linked tables, switch between Grid/Kanban/Gantt/Interface views and trigger automations without corrupting data is genuinely hard. Mature open-source projects like NocoDB, Baserow and Teable already cover 80% of Airtable—fork one instead of rebuilding a formula-reactive grid engine from scratch.",
+    "bestFor": "Ops and internal-tools teams wanting Airtable-style relational views backed directly by their own PostgreSQL database without per-seat and record-limit pricing.",
+    "notFor": "Competing directly on Airtable's enterprise no-code app-building suite (Interfaces, HyperDB, AI agents) without a large frontend and database team."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "Dynamic user-defined schemas, linked foreign-key tables, rollups, lookups, attachments and fast filtering/sorting over tens of thousands (or millions on HyperDB) of records.", "evidence": ["F3", "F5"] },
+    "integrations": { "score": 3, "reason": "REST Web API, webhooks, native sync connectors (Jira, Salesforce, Zendesk, Google Calendar) and custom scripting extensions.", "evidence": ["F4", "F6"] },
+    "realtime": { "score": 4, "reason": "Live multiplayer cell editing, schema changes, view filter updates and cascading formula/rollup recalculations pushed to connected clients.", "evidence": ["F3"] },
+    "compliance": { "score": 3, "reason": "Enterprise ops data requires SSO, granular base/interface permissions, audit logs and DLP controls on higher tiers.", "evidence": ["F7"] },
+    "domain": { "score": 4, "reason": "Reactive formula AST evaluation, dependency-graph cycle detection, live type coercion when changing column types and bidirectional linked-record integrity.", "evidence": ["F3"] },
+    "frontend": { "score": 4, "reason": "Canvas/virtualised spreadsheet grid with keyboard navigation, cell editors for 20+ field types, drag-fill, Kanban, Calendar, Gantt and drag-and-drop Interface Designer.", "evidence": ["F3", "F5"] },
+    "infra": { "score": 3, "reason": "Sharded relational/document storage per base, rate-limited API gateways, sandboxed automation workers and attachment CDN.", "evidence": ["F4"] }
+  },
+  "coreScope": "Workspaces and bases with typed columns (text, number, select, date, relation), a virtualised spreadsheet grid, filter/sort/group views, basic formulas and CSV import/export.",
+  "mvpScope": "Real-time multiplayer edits, linked records with lookup/rollup columns, Kanban/Calendar/Form views, shareable read-only views, REST API with webhooks and trigger/action automations.",
+  "biggestUncertainty": "Deciding between physical SQL tables per user base (fast queries, painful live DDL migrations) vs EAV/JSONB storage (easy schema edits, painful indexing and joins at 100k+ rows).",
+  "components": [
+    { "id": "workspaces-rbac", "name": "Workspaces, bases & view-level permissions", "description": "Sign-in, base sharing roles, public share links and field/view edit restrictions.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "dynamic-schema-engine", "name": "Dynamic schema & typed record store", "description": "Live column creation, type conversion, linked-record relations and indexed filter/sort queries.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "spreadsheet-grid", "name": "Virtualised spreadsheet grid & 15+ cell editors", "description": "Keyboard navigation, multi-cell copy/paste, column resizing, selects, attachments and inline row expansion.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "formula-rollup-engine", "name": "Formula parser, dependency graph & rollups", "description": "Excel-style formula evaluation, lookup/rollup aggregation across linked tables and cycle detection.", "tier": "core", "days": [6, 12], "risk": "high" },
+    { "id": "multi-views", "name": "Kanban, Calendar, Gallery & Form views", "description": "Alternative visualisations sharing the same underlying filter/sort/group query engine plus public intake forms.", "tier": "mvp", "days": [6, 10], "risk": "medium" },
+    { "id": "realtime-collab", "name": "Multiplayer cell sync, comments & revision log", "description": "WebSocket delta broadcast for cell and schema edits, record comment threads and undo/history.", "tier": "mvp", "days": [5, 9], "risk": "high" },
+    { "id": "rest-api-webhooks", "name": "REST API, webhooks & CSV import/export", "description": "Auto-generated per-base API docs, token scopes, rate limiting and bulk CSV import/export.", "tier": "mvp", "days": [4, 7], "risk": "low" },
+    { "id": "automations-runner", "name": "Trigger/action automations & JS scripting sandbox", "description": "Record-match and scheduled triggers executing emails, webhooks, Slack posts or sandboxed JS scripts.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "interface-designer", "name": "No-code Interface Designer & dashboards", "description": "Drag-and-drop internal app layouts, KPI charts and role-scoped end-user portals over bases.", "tier": "parity", "days": [10, 18], "risk": "medium" },
+    { "id": "external-sync-scale", "name": "Two-way external table sync & million-row scale", "description": "Scheduled/live sync with Salesforce/Jira/Postgres and high-scale partitioned storage tiers.", "tier": "parity", "days": [12, 22], "risk": "high" }
+  ],
+  "foundationDays": [3, 6],
+  "hardProblems": [
+    { "title": "Dynamic schemas vs relational query performance", "detail": "Letting users rename columns, flip text columns to linked relations and add computed rollups on the fly collides with classic database indexing. Either DDL locks hurt UX or JSONB/EAV storage slows down sorting 100k rows.", "type": "data", "difficulty": "high", "evidence": ["F3", "F5"] },
+    { "title": "Cascading formula and rollup recalculations in real time", "detail": "Changing one cell can fan out through multi-hop linked tables, rollups, filtered views and automation triggers; keeping dependency graphs acyclic, fast and consistent under concurrent edits is tricky.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Spreadsheet-grade grid UX in the browser", "detail": "Users expect Excel muscle memory—instant arrow-key navigation, range selection, clipboard TSV paste, frozen columns, grouping headers and zero scroll jank across complex cell renderers.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] }
+  ],
+  "moat": [
+    "Intuitive spreadsheet-meets-database UX that non-engineers adopt without SQL",
+    "Sticky operational workflows locked inside formulas, automations and custom Interfaces",
+    "Enterprise no-code governance, Sync connectors and AI-assisted app building"
+  ],
+  "platforms": [
+    { "name": "AWS (CloudFront / RDS / S3)", "role": "Primary cloud infrastructure and global asset delivery", "risk": "High attachment storage and query compute as bases scale into enterprise tiers.", "evidence": ["F1"] },
+    { "name": "Vercel", "role": "Marketing website hosting behind CloudFront", "risk": "Minimal; marketing tier is decoupled from the core app.", "evidence": ["F2"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Amazon CloudFront in front of Vercel (marketing) / Tengine (apex)", "label": "observed", "reason": "Response headers show CloudFront on both airtable.com (server: Tengine) and www.airtable.com (server: Vercel, x-powered-by: Next.js).", "evidence": ["F1", "F2"] },
+    { "layer": "Marketing web framework", "choice": "Next.js", "label": "observed", "reason": "www.airtable.com returns x-powered-by: Next.js.", "evidence": ["F2"] },
+    { "layer": "App backend & client", "choice": "Node.js / TypeScript & React", "label": "inferred", "reason": "Shared formula/type logic across browser client and Node backend with real-time state sync.", "evidence": [] },
+    { "layer": "Database", "choice": "Sharded MySQL / relational base storage + Redis", "label": "inferred", "reason": "Per-base sharding aligns with Airtable's strict per-base record limits and 5 req/sec per-base API quota.", "evidence": ["F4", "F5"] },
+    { "layer": "Automation sandbox", "choice": "Isolated JS workers (V8/containers)", "label": "inferred", "reason": "User-authored automation scripts require strict CPU/memory/network sandboxing.", "evidence": ["F6"] }
+  ],
+  "alternatives": [
+    { "name": "NocoDB", "url": "https://github.com/nocodb/nocodb", "license": "AGPL-3.0 (with commercial EE)", "covers": "Airtable-like grid, gallery, kanban, calendar and form views directly over Postgres, MySQL or SQLite with REST APIs and webhooks.", "missing": "Airtable's Interface Designer polish and enterprise HyperDB scale.", "selfHostable": true },
+    { "name": "Baserow", "url": "https://github.com/bram2w/baserow", "license": "MIT (with EE paid features)", "covers": "Collaborative no-code database, views, formulas, app builder, API and high row counts backed by PostgreSQL.", "missing": "Depth of Airtable's third-party sync connectors and extension marketplace.", "selfHostable": true },
+    { "name": "Teable", "url": "https://github.com/teableio/teable", "license": "AGPL-3.0", "covers": "Fast Postgres-backed Airtable alternative built for 1M+ rows with canvas grid, formulas, real-time collab and SQL access.", "missing": "Mature automation and enterprise governance ecosystem.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Individual views export to CSV, but there is no single open backup capturing multi-table relations, formulas, views, automations and Interfaces together.", "evidence": ["F8"] },
+    "api": { "status": "yes", "note": "Well-documented REST Web API, Metadata API and webhooks, though limited to 5 requests per second per base.", "evidence": ["F4"] },
+    "planGated": { "status": "partial", "note": "CSV export and basic API access work on Free, while monthly API call caps, record limits, Sync and Enterprise governance are strongly plan-gated.", "evidence": ["F5", "F7"] },
+    "openFormats": { "status": "partial", "note": "Table data exports as standard CSV/JSON, but relational schemas, formula ASTs and Interface layouts remain proprietary.", "evidence": ["F8"] }
+  },
+  "detectedTech": [
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 },
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://airtable.com/", "kind": "headers", "title": "Response headers for airtable.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://www.airtable.com/", "kind": "headers", "title": "Response headers for www.airtable.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://support.airtable.com/docs/getting-started-with-airtable-views", "kind": "docs", "title": "Airtable Views, Formulas & Linked Records Docs", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://airtable.com/developers/web/api/rate-limits", "kind": "api", "title": "Airtable Web API documentation & rate limits", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://www.airtable.com/pricing", "kind": "pricing", "title": "Airtable Pricing & Plan Limits", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://support.airtable.com/docs/getting-started-with-airtable-automations", "kind": "docs", "title": "Airtable Automations & Scripting", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://support.airtable.com/docs/downloading-airtable-data-as-csv", "kind": "docs", "title": "Downloading Airtable data as CSV", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "The apex domain airtable.com redirects via CloudFront and Tengine with HSTS preload enabled.", "quote": "server: Tengine … via: 1.1 …cloudfront.net (CloudFront) … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "The canonical www.airtable.com site is powered by Next.js on Vercel behind Amazon CloudFront.", "quote": "server: Vercel … x-powered-by: Next.js … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Airtable combines typed spreadsheet tables, linked records, formulas, rollups and multiple views (Grid, Kanban, Calendar, Gallery, Gantt).", "sourceId": "S3", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Airtable provides a public REST Web API and webhooks enforced at 5 requests per second per base.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F5", "claim": "Record limits per base, API call quotas, Sync and Enterprise HyperDB scale are tiered by subscription plan.", "sourceId": "S5", "label": "stated", "topic": "pricing" },
+    { "id": "F6", "claim": "Airtable supports event-driven automations and custom JavaScript scripting inside bases.", "sourceId": "S6", "label": "stated", "topic": "feature" },
+    { "id": "F7", "claim": "SAML SSO, admin controls, audit logs and enterprise governance are restricted to Business and Enterprise Scale plans.", "sourceId": "S5", "label": "stated", "topic": "security" },
+    { "id": "F8", "claim": "Users can download individual table views as CSV files, but full base schemas, formulas and Interfaces are not exported in an open lossless bundle.", "sourceId": "S7", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal database engine and per-base sharding implementation details are not publicly documented.",
+    "Exact architecture of Airtable's HyperDB million-row backend is proprietary."
+  ]
+}

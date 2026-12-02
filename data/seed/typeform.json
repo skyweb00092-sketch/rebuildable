@@ -1,0 +1,100 @@
+{
+  "slug": "typeform",
+  "name": "Typeform",
+  "domain": "typeform.com",
+  "url": "https://www.typeform.com",
+  "category": "Forms",
+  "tagline": "Conversational one-question-at-a-time form, survey and quiz builder with conditional logic jumps, custom themes, embeds and webhook integrations.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "build",
+    "headline": "Build a lean runner, keep logic declarative",
+    "rationale": "Typeform is very rebuildable. Under the slick transitions, it is a JSON form schema, a declarative branching/scoring evaluator, a keyboard-accessible one-question-at-a-time renderer and a CRUD responses table with webhooks. You can build a crisp custom form runner in a couple of weeks—or fork Formbricks/OpnForm if you want the full drag-and-drop SaaS builder out of the box.",
+    "bestFor": "Product teams needing branded onboarding flows, interactive lead qualifiers or domain-specific surveys without paying steep per-response SaaS tiers.",
+    "notFor": "Competing purely as a generic form builder against Tally's generous free tier and Typeform's brand recognition without a vertical wedge."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Versioned JSON form definitions, response records, file uploads and simple per-question drop-off analytics.", "evidence": ["F3", "F4"] },
+    "integrations": { "score": 2, "reason": "Webhooks, Zapier/Make triggers and straightforward OAuth push connectors to HubSpot, Google Sheets, Notion and Slack.", "evidence": ["F4"] },
+    "realtime": { "score": 1, "reason": "Standard request-response form submission with optional partial-response autosave; no multiplayer sync required.", "evidence": ["F3"] },
+    "compliance": { "score": 2, "reason": "Collects respondent PII (sometimes healthcare/lead data); standard GDPR controls, encryption and optional HIPAA/BAA on Enterprise.", "evidence": ["F5"] },
+    "domain": { "score": 2, "reason": "Branching logic jumps, answer piping (recall), hidden UTM variables, quiz scoring calculations and schema versioning when editing live forms.", "evidence": ["F3"] },
+    "frontend": { "score": 3, "reason": "Smooth one-question-at-a-time transitions, full keyboard shortcuts (A/B/C, Enter), accessible inputs across 20+ question types, embeds and visual logic-map editor.", "evidence": ["F3"] },
+    "infra": { "score": 2, "reason": "CDN-cached form JSON, high-availability submission ingest endpoint, queue-backed webhook delivery and object storage for uploads.", "evidence": ["F1", "F2"] }
+  },
+  "coreScope": "A JSON-driven conversational form renderer supporting 10 question types, keyboard navigation, conditional logic jumps, response storage and CSV export.",
+  "mvpScope": "Visual drag-and-drop form builder, custom themes/fonts, answer piping, hidden URL parameters, drop-off funnel analytics, inline/popup embed SDK, signed webhooks, REST API and Stripe payment questions.",
+  "biggestUncertainty": "Handling live schema edits cleanly when a creator deletes, reorders or changes question types on a form that already has thousands of submitted responses.",
+  "components": [
+    { "id": "form-schema-api", "name": "Versioned form schema & submission API", "description": "JSON schema for questions, validations, logic rules and idempotent partial/completed submission endpoints.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "conversational-runner", "name": "Conversational form renderer & keyboard UX", "description": "One-question-at-a-time transitions, A/B/C + Enter shortcuts, progress bar, answer piping and mobile ergonomics.", "tier": "core", "days": [4, 7], "risk": "medium" },
+    { "id": "logic-scoring-engine", "name": "Branching logic jumps & quiz calculator", "description": "Deterministic rule evaluator supporting conditions, hidden URL fields, score variables and cycle guards.", "tier": "core", "days": [2, 4], "risk": "medium" },
+    { "id": "responses-export", "name": "Responses table, summaries & CSV/XLSX export", "description": "Filterable response inbox, per-question charts, file upload downloads and clean spreadsheet export.", "tier": "core", "days": [2, 3], "risk": "low" },
+    { "id": "visual-builder", "name": "Drag-and-drop form & theme builder", "description": "Live split-pane editor for question blocks, custom brand colours/fonts, welcome/ending screens and preview.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "embed-sdk", "name": "Embed SDK (inline, popup, slider) & custom domains", "description": "Lightweight JS embed snippet, postMessage resizing, hidden-field forwarding and custom CNAME hosting.", "tier": "mvp", "days": [3, 5], "risk": "low" },
+    { "id": "webhooks-integrations", "name": "Signed webhooks, REST API & core connectors", "description": "Create/Responses APIs, retryable webhooks and native pushes to Google Sheets, Slack and HubSpot.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "analytics-partial", "name": "Drop-off funnel analytics & partial saves", "description": "Per-question view/abandonment tracking and capturing in-progress responses before final submit.", "tier": "mvp", "days": [2, 4], "risk": "low" },
+    { "id": "visual-logic-map", "name": "Node-graph visual logic map & multi-language", "description": "Interactive flowchart view of branching paths plus multi-locale form translations.", "tier": "parity", "days": [4, 8], "risk": "medium" },
+    { "id": "payments-compliance", "name": "Stripe payment blocks, spam protection & SSO", "description": "Embedded checkout steps, Turnstile/hCaptcha anti-spam, SAML SSO and HIPAA compliance controls.", "tier": "parity", "days": [4, 8], "risk": "medium" }
+  ],
+  "foundationDays": [2, 4],
+  "hardProblems": [
+    { "title": "Preserving response integrity across live form edits", "detail": "Creators constantly rename choices, switch single-select to multi-select or delete questions after publishing. Keeping historical CSV exports, webhook payloads and summary charts coherent requires versioned question IDs.", "type": "data", "difficulty": "medium", "evidence": ["F3", "F4"] },
+    { "title": "Accessible, jank-free conversational UX across devices", "detail": "Virtual keyboard resize quirks on iOS Safari, screen-reader focus management during animated question transitions and iframe scroll traps inside embeds cause most real-world form bugs.", "type": "engineering", "difficulty": "medium", "evidence": ["F3"] },
+    { "title": "Preventing invalid cycles in visual branching logic", "detail": "Once non-technical users combine 40 questions with branching jumps, score variables and piped answers, validating reachability and explaining why a path broke becomes surprisingly fiddly.", "type": "engineering", "difficulty": "medium", "evidence": ["F3"] }
+  ],
+  "moat": [
+    "Category-defining brand synonymous with conversational forms",
+    "Viral 'Powered by Typeform' badge on millions of embedded forms",
+    "Large library of pre-built CRM/marketing integrations and templates"
+  ],
+  "platforms": [
+    { "name": "AWS (CloudFront / Lambda@Edge) & Cloudflare", "role": "Global edge caching and fast form delivery", "risk": "Low lock-in; static form bundles and API endpoints port easily across clouds.", "evidence": ["F1", "F2"] },
+    { "name": "CRM / Marketing APIs (HubSpot, Salesforce, Google)", "role": "Lead routing and response sync integrations", "risk": "OAuth token expiry and field-mapping mismatches when customers alter CRM schemas.", "evidence": ["F4"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Cloudflare in front of Amazon CloudFront (with Lambda@Edge)", "label": "observed", "reason": "Response headers show CloudFront LambdaGeneratedResponse on typeform.com and Cloudflare + CloudFront on www.typeform.com.", "evidence": ["F1", "F2"] },
+    { "layer": "Form APIs", "choice": "JSON REST APIs (Create, Responses, Webhooks)", "label": "stated", "reason": "Typeform documents public REST APIs for programmatically generating forms and retrieving responses.", "evidence": ["F4"] },
+    { "layer": "Frontend renderer", "choice": "React & TypeScript + Embed SDK", "label": "inferred", "reason": "Interactive form player, visual builder and npm-distributed embed SDK built in TypeScript/React.", "evidence": ["F3"] },
+    { "layer": "Backend & storage", "choice": "Microservices (Go/Node) + PostgreSQL & object storage", "label": "inferred", "reason": "Versioned JSON form definitions, response records and webhook queues fit standard relational + queue architecture.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Formbricks", "url": "https://github.com/formbricks/formbricks", "license": "AGPL-3.0 (with commercial EE)", "covers": "Open-source conversational link forms, in-app product surveys, conditional logic, webhooks and self-hosting.", "missing": "Typeform's broadest theme/video-question polish and visual flowchart logic map.", "selfHostable": true },
+    { "name": "HeyForm", "url": "https://github.com/heyform/heyform", "license": "GPL-3.0", "covers": "Visual conversational form builder with conditional logic, themes, analytics, embeds and webhooks.", "missing": "Enterprise compliance ecosystem and deep CRM marketplace.", "selfHostable": true },
+    { "name": "OpnForm", "url": "https://github.com/JhumanJ/OpnForm", "license": "AGPL-3.0", "covers": "Fast open-source form builder with Notion-like simplicity, custom domains, webhooks and clean embeds.", "missing": "Advanced quiz scoring and Typeform's animated presentation layer.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Submitted responses export cleanly to CSV/XLSX and form definitions are readable via the Create API JSON, though logic schemas are Typeform-specific.", "evidence": ["F4", "F6"] },
+    "api": { "status": "yes", "note": "Well-documented Create API, Responses API, Themes API and Webhooks.", "evidence": ["F4"] },
+    "planGated": { "status": "partial", "note": "Core APIs and CSV exports are available across plans, while monthly response caps, removing Typeform branding, custom domains and advanced logic/CRM sync are strictly plan-gated.", "evidence": ["F5"] },
+    "openFormats": { "status": "yes", "note": "Responses export as standard CSV/XLSX and form definitions/webhooks use documented JSON.", "evidence": ["F4", "F6"] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 },
+    { "name": "AWS Lambda@Edge", "category": "Edge compute", "confidence": 95 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://typeform.com/", "kind": "headers", "title": "Response headers for typeform.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://www.typeform.com/", "kind": "headers", "title": "Response headers for www.typeform.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://www.typeform.com/help/a/what-is-logic-360054770931/", "kind": "docs", "title": "Conditional Logic, Piping & Forms — Typeform Help", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://www.typeform.com/developers/", "kind": "api", "title": "Typeform Developer APIs & Embed SDK", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://www.typeform.com/pricing/", "kind": "pricing", "title": "Typeform Pricing & Response Tiers", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://www.typeform.com/help/a/export-your-responses-360029259932/", "kind": "docs", "title": "Export your responses — Typeform Help", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "typeform.com serves responses via Amazon CloudFront with Lambda@Edge.", "quote": "server: CloudFront … x-cache: LambdaGeneratedResponse from cloudfront", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "www.typeform.com routes traffic through Cloudflare in front of Amazon CloudFront.", "quote": "server: cloudflare … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Typeform delivers one-question-at-a-time forms with conditional logic jumps, answer recall, hidden fields and quiz scoring.", "sourceId": "S3", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Typeform publishes public Create, Responses and Webhooks REST APIs alongside an official Embed SDK.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F5", "claim": "Monthly response limits, branding removal, custom domains, redirect-on-completion and HIPAA/SSO are tiered across paid plans.", "sourceId": "S5", "label": "stated", "topic": "pricing" },
+    { "id": "F6", "claim": "Users can export form responses to CSV and XLSX spreadsheets from the results dashboard.", "sourceId": "S6", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal backend language mix and database architecture are not publicly documented.",
+    "Exact enterprise webhook throughput SLAs were not verified."
+  ]
+}

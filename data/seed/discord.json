@@ -1,0 +1,102 @@
+{
+  "slug": "discord",
+  "name": "Discord",
+  "domain": "discord.com",
+  "url": "https://discord.com",
+  "category": "Communication",
+  "tagline": "Real-time voice, video, screen-sharing and text community platform scaling from small friend groups to million-member servers.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "dont",
+    "headline": "Don't rebuild Discord; compose Matrix or LiveKit",
+    "rationale": "Discord combines two of the hardest distributed systems in consumer software: ultra-low-latency global WebRTC voice/video/screenshare rooms and real-time text/presence fan-out across guilds with hundreds of thousands of simultaneous members, all backed by trillions of persisted messages. Unless you are funded to run bare-metal/global SFU fleets and Trust & Safety moderation at consumer scale, compose LiveKit for voice with Matrix, Revolt or Discourse instead.",
+    "bestFor": "Niche gaming or community apps that embed LiveKit voice rooms alongside a scoped chat channel without trying to recreate Discord's global social graph.",
+    "notFor": "Competing head-on for gaming, AI or developer communities; Discord's cross-server identity, bot ecosystem and instant drop-in voice channels create massive network effects."
+  },
+  "dimensions": {
+    "data": { "score": 5, "reason": "Trillions of chat messages stored in ScyllaDB, massive attachment media storage, full-text guild search, audit logs and granular role/channel permission bitmasks.", "evidence": ["F2"] },
+    "integrations": { "score": 3, "reason": "Huge Bot Gateway/REST API, slash commands, embedded Activities SDK, game rich presence and OAuth2 social login.", "evidence": ["F5"] },
+    "realtime": { "score": 5, "reason": "Sub-100ms global WebRTC voice, HD low-latency screenshare, real-time presence/typing fan-out and read-state sync across giant servers.", "evidence": ["F3", "F4"] },
+    "compliance": { "score": 4, "reason": "Consumer communities at massive scale require CSAM/abuse detection, GDPR tooling, end-to-end encrypted audio/video (DAVE) and anti-raid/anti-spam defences.", "evidence": ["F4", "F6"] },
+    "domain": { "score": 4, "reason": "Hierarchical role permission overrides across categories/channels/threads, voice jitter/packet-loss concealment, anti-raid automation and hot-partition coalescing.", "evidence": ["F2", "F3"] },
+    "frontend": { "score": 4, "reason": "Complex multi-server desktop/mobile/web client with virtualised channels, hardware-accelerated video/screenshare overlays, voice codecs and custom audio pipelines.", "evidence": ["F4"] },
+    "infra": { "score": 5, "reason": "Global distributed voice SFU clusters, Elixir/Rust stateful guild shards, ScyllaDB clusters, Cloudflare DDoS absorption and huge media CDN bandwidth.", "evidence": ["F1", "F2", "F3"] }
+  },
+  "coreScope": "Servers with text and drop-in voice channels (powered by LiveKit WebRTC), role permissions, direct messages, file uploads and real-time WebSocket message sync.",
+  "mvpScope": "Threads, emoji reactions, screen sharing with audio, guild search, invite links, moderation/kick/ban tools, bot webhooks/slash commands and desktop/mobile push notifications.",
+  "biggestUncertainty": "Surviving voice/video egress costs, DDoS/raid abuse and hot-partition message fan-out once a single community grows past 10,000 concurrent online members.",
+  "components": [
+    { "id": "auth-guilds-rbac", "name": "Accounts, servers & bitmask role permissions", "description": "User profiles, invite links, server categories, hierarchical role overrides and channel ACL checks.", "tier": "core", "days": [4, 7], "risk": "medium" },
+    { "id": "message-storage", "name": "Partitioned message, thread & reaction store", "description": "Snowflake-ID ordered messages, threads, edits, attachments and per-channel unread watermarks.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "gateway-fanout", "name": "Stateful WebSocket gateway & guild fan-out", "description": "Sharded event gateway handling reconnect resume, presence updates, typing events and member lists.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "voice-sfu", "name": "Drop-in WebRTC voice & screen-share rooms", "description": "LiveKit/Mediasoup SFU integration with push-to-talk, speaking indicators, muting and simulcast video.", "tier": "core", "days": [7, 14], "risk": "high" },
+    { "id": "client-ui", "name": "Multi-server chat & voice client UI", "description": "Virtualised message lists, channel tree, member sidebar, rich embeds, voice dock and audio device settings.", "tier": "core", "days": [7, 12], "risk": "medium" },
+    { "id": "media-search", "name": "Media CDN, link embeds & guild search", "description": "Signed media storage, image/video transcoding, OpenGraph unfurling and permission-scoped message search.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "moderation-safety", "name": "Moderation, audit logs & anti-spam/raid guards", "description": "AutoMod keyword rules, slowmode, timeouts, ban lists, rate limiting and abuse reporting queues.", "tier": "mvp", "days": [5, 10], "risk": "high" },
+    { "id": "bot-platform", "name": "Bot Gateway API, OAuth2 & slash commands", "description": "Sharded bot WebSocket intents, signed interaction webhooks, embeds and granular bot rate limits.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "native-audio-e2ee", "name": "Native desktop audio engine, noise suppression & E2EE", "description": "Hardware-encoded game capture, per-app audio hooks, Krisp-style denoising and MLS/DAVE media E2EE.", "tier": "parity", "days": [18, 35], "risk": "high" },
+    { "id": "global-scale-infra", "name": "Global multi-region SFU mesh & trillion-row storage", "description": "Anycast voice routing, ScyllaDB + request-coalescing Rust data services and automated Trust & Safety ML.", "tier": "parity", "days": [25, 50], "risk": "high" }
+  ],
+  "foundationDays": [4, 8],
+  "hardProblems": [
+    { "title": "Global low-latency voice, HD screenshare and E2EE audio/video", "detail": "Keeping voice crystal clear with instant channel switching, 60 FPS game screensharing, packet-loss recovery and end-to-end media encryption across terrible home networks requires a worldwide SFU fleet and deep native audio engineering.", "type": "scale", "difficulty": "extreme", "evidence": ["F4"] },
+    { "title": "Hot partitions and presence fan-out in million-member servers", "detail": "When 50,000 online users watch one announcement channel at once, naïve database reads and presence broadcasts melt down. Discord built Rust request-coalescing data services and Elixir/Rust member-list structures specifically for this.", "type": "scale", "difficulty": "extreme", "evidence": ["F2", "F3"] },
+    { "title": "Consumer community network effects and Trust & Safety at scale", "detail": "Every gamer, developer and AI hobbyist already lives inside one Discord sidebar across 40 servers—and running an open consumer chat platform requires round-the-clock spam, raid and safety enforcement.", "type": "network-effects", "difficulty": "extreme", "evidence": [] }
+  ],
+  "moat": [
+    "Cross-server consumer social graph where one login connects dozens of communities",
+    "Massive ecosystem of third-party moderation, gaming and AI bots",
+    "Best-in-class drop-in voice, native game overlay and low-latency screenshare infrastructure"
+  ],
+  "platforms": [
+    { "name": "Cloudflare & Google Cloud", "role": "Edge DDoS protection, global routing and cloud compute/storage", "risk": "Massive bandwidth and voice/video egress costs at consumer scale.", "evidence": ["F1"] },
+    { "name": "Desktop / Mobile OS audio & GPU stacks", "role": "System-audio capture, game overlays and hardware video codecs", "risk": "OS permission friction and GPU driver fragmentation across Windows/macOS/iOS/Android.", "evidence": ["F4"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Cloudflare", "label": "observed", "reason": "Response headers on discord.com show server: cloudflare, cf-ray and HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Message storage", "choice": "ScyllaDB fronted by Rust data services", "label": "stated", "reason": "Discord engineering publicly documented migrating trillions of messages from Cassandra to ScyllaDB with Rust request-coalescing services.", "evidence": ["F2"] },
+    { "layer": "Realtime gateway & state", "choice": "Elixir / BEAM with Rust NIFs", "label": "stated", "reason": "Discord engineering documented scaling Elixir guilds and presence with Rust NIFs (e.g. SortedSet and Read States).", "evidence": ["F3"] },
+    { "layer": "Voice & video", "choice": "Custom WebRTC SFUs, C++ media engine & DAVE E2EE (MLS)", "label": "stated", "reason": "Discord published the open DAVE end-to-end encryption protocol for its WebRTC voice and video calls.", "evidence": ["F4"] },
+    { "layer": "Client apps", "choice": "Electron / React (desktop & web) + React Native (mobile)", "label": "inferred", "reason": "Shared TypeScript/React UI across web and Electron desktop with native C++/Rust audio modules.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Revolt", "url": "https://github.com/revoltchat/backend", "license": "AGPL-3.0", "covers": "Open-source, self-hostable Discord-style servers, roles, channels, bots and voice chat built in Rust.", "missing": "Discord's polish, global voice scale, Activities and massive bot ecosystem.", "selfHostable": true },
+    { "name": "Element (Matrix)", "url": "https://github.com/element-hq/element-web", "license": "Apache-2.0", "covers": "Open-protocol federated chat spaces, E2EE text messaging and LiveKit-backed Element Call voice/video.", "missing": "Frictionless consumer onboarding and Discord's low-latency drop-in voice UX.", "selfHostable": true },
+    { "name": "Mumble", "url": "https://github.com/mumble-voip/mumble", "license": "BSD-3-Clause", "covers": "Ultra-low-latency, lightweight self-hosted voice channels with positional audio and ACLs.", "missing": "Persistent rich text channels, threads, embeds, video screenshare and modern web/mobile UX.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "no", "note": "Discord provides no built-in tool to export a server's full channel history, roles or media; individuals can only request a personal GDPR data package of their own messages.", "evidence": ["F6"] },
+    "api": { "status": "partial", "note": "A rich Bot Gateway and REST API exists, but reading message history requires privileged Message Content intents and strict per-route rate limits.", "evidence": ["F5"] },
+    "planGated": { "status": "no", "note": "Bot API access and personal GDPR data requests are free and not gated behind Nitro subscriptions.", "evidence": ["F5", "F6"] },
+    "openFormats": { "status": "no", "note": "Server histories stay trapped in proprietary silos and CDN attachment links expire via signed tokens with no open community archive format.", "evidence": ["F6"] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "ScyllaDB", "category": "Database", "confidence": 95 },
+    { "name": "Elixir", "category": "Backend runtime", "confidence": 95 },
+    { "name": "Rust", "category": "Systems language", "confidence": 95 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://discord.com/", "kind": "headers", "title": "Response headers for discord.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://discord.com/blog/how-discord-stores-trillions-of-messages", "kind": "blog", "title": "How Discord Stores Trillions of Messages", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://discord.com/blog/using-rust-to-scale-elixir-for-11-million-concurrent-users", "kind": "blog", "title": "Using Rust to Scale Elixir for 11 Million Concurrent Users", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://discord.com/blog/meet-dave-e2ee-for-audio-video", "kind": "blog", "title": "Meet DAVE: Discord's Audio & Video End-to-End Encryption", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://discord.com/developers/docs/intro", "kind": "api", "title": "Discord Developer Documentation & Gateway Intents", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://support.discord.com/hc/en-us/articles/360004027692-Requesting-a-Copy-of-your-Data", "kind": "docs", "title": "Requesting a Copy of your Data — Discord Support", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Discord fronts discord.com with Cloudflare and HSTS preload enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Discord stores trillions of messages in ScyllaDB fronted by Rust data services that coalesce concurrent hot-partition reads.", "sourceId": "S2", "label": "stated", "topic": "scale" },
+    { "id": "F3", "claim": "Discord runs stateful guild and presence clusters in Elixir accelerated with Rust NIFs.", "sourceId": "S3", "label": "stated", "topic": "stack" },
+    { "id": "F4", "claim": "Discord operates low-latency WebRTC audio/video infrastructure and introduced the DAVE end-to-end encryption protocol based on MLS.", "sourceId": "S4", "label": "stated", "topic": "security" },
+    { "id": "F5", "claim": "Discord exposes a Bot Gateway and REST API where reading message text requires privileged Message Content intents.", "sourceId": "S5", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Users can request a personal copy of their own account data, but Discord offers no native bulk export for an entire server's history.", "sourceId": "S6", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Current global voice SFU POP count and exact egress cost figures are not publicly disclosed.",
+    "Internal Trust & Safety ML moderation models and anti-raid heuristics are proprietary."
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "slug": "linear",
+  "name": "Linear",
+  "domain": "linear.app",
+  "url": "https://linear.app",
+  "category": "Productivity",
+  "tagline": "Fast, keyboard-first issue tracker and product planning tool built around a local-first client sync engine.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "build",
+    "headline": "Build on local-first sync, obsess over UX",
+    "rationale": "Linear's underlying domain model—issues, projects, cycles, labels and GitHub PR links—is straightforward relational CRUD. What makes Linear feel extraordinary is its local-first sync engine (IndexedDB + delta packets + optimistic mutations) and ruthless keyboard-first interaction design. With modern sync frameworks like Zero, Replicache or ElectricSQL, a small team can build a tailored Linear-grade tracker without inventing sync from scratch.",
+    "bestFor": "Teams building a vertical workflow tracker (security triage, hardware bugs, support escalations) that needs sub-50ms interactions.",
+    "notFor": "Trying to out-execute Linear on generic software issue tracking; their craft bar, brand loyalty and GitHub/GitLab workflow polish are hard to match."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Issues, comments, cycles, projects, labels and custom views are clean relational entities, though large orgs require partial graph syncing.", "evidence": ["F3"] },
+    "integrations": { "score": 3, "reason": "Deep two-way GitHub/GitLab PR automation, Slack/Zendesk/Sentry links, webhooks and a typed GraphQL API.", "evidence": ["F4", "F5"] },
+    "realtime": { "score": 4, "reason": "Local-first IndexedDB hydration with delta sync streams, optimistic mutations and offline/reconnect reconciliation across team members.", "evidence": ["F3"] },
+    "compliance": { "score": 2, "reason": "Standard B2B SaaS expectations (SOC 2, SAML SSO, audit logs on Enterprise) without regulated financial or healthcare data.", "evidence": ["F7"] },
+    "domain": { "score": 2, "reason": "Workflow states, cycles, triage queues, sub-issues and roadmap rollups are well-understood domain rules.", "evidence": ["F5"] },
+    "frontend": { "score": 4, "reason": "Sub-50ms interactions, full keyboard navigation, command palette, virtualised lists/boards, custom filter query builder and rich markdown editor.", "evidence": ["F3"] },
+    "infra": { "score": 2, "reason": "Postgres, GraphQL API, delta sync gateway and webhook workers running on standard cloud infrastructure.", "evidence": ["F1", "F2"] }
+  },
+  "coreScope": "Teams, projects, issues with statuses/priorities/assignees, instant optimistic UI backed by a local client store, keyboard shortcuts, command menu and real-time updates.",
+  "mvpScope": "Cycles, custom filtered views, board and list layouts, GitHub PR auto-status sync, rich markdown descriptions with image uploads, GraphQL/REST API, webhooks and CSV export.",
+  "biggestUncertainty": "How far a full-workspace client sync model scales before large enterprise teams force you to build partial/on-demand graph hydration.",
+  "components": [
+    { "id": "auth-teams", "name": "Workspaces, teams & role auth", "description": "Sign-in, team keys (e.g. ENG-123), workflow states and member permissions.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "issue-schema-api", "name": "Relational issue model & GraphQL/RPC API", "description": "Issues, sub-issues, comments, labels, relations and transactional mutation endpoints.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "local-sync-engine", "name": "Local-first sync engine & IndexedDB store", "description": "Bootstrap snapshot, ordered delta log, WebSocket invalidations and optimistic client queue (or Zero/Replicache).", "tier": "core", "days": [6, 12], "risk": "high" },
+    { "id": "keyboard-ui", "name": "Keyboard-first list/board UI & command palette", "description": "Virtualised issue lists, kanban board, Cmd+K actions, single-key shortcuts and sub-50ms state updates.", "tier": "core", "days": [6, 11], "risk": "medium" },
+    { "id": "rich-editor-media", "name": "Markdown issue editor & attachments", "description": "ProseMirror/TipTap editor with code blocks, inline mentions, drag-and-drop uploads and paste previews.", "tier": "mvp", "days": [3, 5], "risk": "low" },
+    { "id": "filters-cycles", "name": "Custom views, filter builder & cycles", "description": "Composable filter expressions, saved views, sprint cycles and velocity/burndown charts.", "tier": "mvp", "days": [4, 7], "risk": "medium" },
+    { "id": "github-git-sync", "name": "GitHub & GitLab two-way PR automation", "description": "Branch name helpers, webhook listeners moving issues on PR open/merge and commit backlinks.", "tier": "mvp", "days": [3, 6], "risk": "medium" },
+    { "id": "api-webhooks-export", "name": "Public GraphQL API, webhooks & CSV export", "description": "OAuth/API keys, signed event webhooks and clean issue export.", "tier": "mvp", "days": [3, 5], "risk": "low" },
+    { "id": "roadmaps-initiatives", "name": "Roadmaps, initiatives & customer requests", "description": "Timeline Gantt views, project updates, milestones and linked support tickets.", "tier": "parity", "days": [5, 9], "risk": "medium" },
+    { "id": "partial-sync-sso", "name": "Partial graph sync, SAML SSO & audit logs", "description": "On-demand entity loading for 100k+ issue orgs, enterprise SAML/SCIM and audit trails.", "tier": "parity", "days": [8, 15], "risk": "high" }
+  ],
+  "foundationDays": [3, 5],
+  "hardProblems": [
+    { "title": "Local-first sync without stale state or huge cold boots", "detail": "Hydrating an entire workspace into IndexedDB feels instantaneous for 5,000 issues, but once a company hits 200,000 issues and multiple teams, you need partial sync, schema migrations and careful mutation rollback on conflict.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Relentless interaction speed and zero-jank UI craft", "detail": "Linear's real differentiator is not a feature checklist—it is consistent 50ms latency, pixel-tight typography, predictable focus management and never showing a loading spinner on everyday edits.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Maintaining bi-directional workflow state with Git hosts", "detail": "GitHub/GitLab webhook retries, renamed branches, force pushes and monorepo workflows create edge cases when automatically transitioning issue states.", "type": "platform", "difficulty": "medium", "evidence": ["F5"] }
+  ],
+  "moat": [
+    "Strong product craft reputation and cult developer mindshare",
+    "Opinionated workflow defaults that teams internalise across engineering and product",
+    "Tight GitHub, Slack, Sentry and Zendesk workflow integrations"
+  ],
+  "platforms": [
+    { "name": "GitHub / GitLab APIs", "role": "Automated branch/PR linking and state transitions", "risk": "GitHub App installation permissions, webhook delivery delays and enterprise self-hosted instances.", "evidence": ["F5"] },
+    { "name": "Google Cloud & Cloudflare", "role": "Edge routing, hosting and managed databases", "risk": "Standard cloud infrastructure dependency with modest lock-in.", "evidence": ["F1", "F2"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Cloudflare in front of Google Cloud", "label": "observed", "reason": "Response headers on linear.app show server: cloudflare, cf-ray and via: 1.1 google.", "evidence": ["F1", "F2"] },
+    { "layer": "Client sync & UI", "choice": "TypeScript, React, MobX & IndexedDB sync engine", "label": "stated", "reason": "Linear's founders and engineers have publicly detailed their custom local-first IndexedDB + delta sync architecture in talks and posts.", "evidence": ["F3"] },
+    { "layer": "Public API", "choice": "GraphQL API with official TypeScript SDK", "label": "stated", "reason": "Linear exposes its entire issue/project model through a documented GraphQL API.", "evidence": ["F4"] },
+    { "layer": "Database", "choice": "PostgreSQL", "label": "inferred", "reason": "Relational workspace, issue and sync-delta records fit Postgres cleanly.", "evidence": [] },
+    { "layer": "Desktop client", "choice": "Electron", "label": "inferred", "reason": "Cross-platform desktop app sharing the React/IndexedDB sync client.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Plane", "url": "https://github.com/makeplane/plane", "license": "AGPL-3.0 (with commercial EE)", "covers": "Self-hosted issue tracking, cycles, modules, views, pages and GitHub sync with a Linear-inspired UI.", "missing": "Linear's local-first offline sync speed and interaction polish.", "selfHostable": true },
+    { "name": "Huly", "url": "https://github.com/hcengineering/platform", "license": "EPL-2.0", "covers": "All-in-one issue tracker, docs, chat and HR workspace with real-time client sync.", "missing": "Simplicity and focused scope of Linear's issue-only workflow.", "selfHostable": true },
+    { "name": "GitHub Issues & Projects", "url": "https://github.com/features/issues", "license": "Proprietary (hosted)", "covers": "Native PR/issue linkage, custom fields, table/board/roadmap views directly beside code.", "missing": "Self-hosting, local-first sub-50ms UX and opinionated triage/cycle mechanics.", "selfHostable": false }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Built-in CSV export covers issues cleanly, while comments, attachments and full history require pulling via the GraphQL API.", "evidence": ["F4", "F6"] },
+    "api": { "status": "yes", "note": "Full-featured GraphQL API and webhooks covering virtually every workspace object.", "evidence": ["F4"] },
+    "planGated": { "status": "no", "note": "CSV export, GraphQL API access and webhooks are available starting on the Free plan.", "evidence": ["F4", "F6", "F7"] },
+    "openFormats": { "status": "yes", "note": "Issues export as standard CSV with Markdown bodies, and the GraphQL API returns clean JSON.", "evidence": ["F4", "F6"] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "Google Cloud", "category": "Cloud hosting", "confidence": 95 },
+    { "name": "React", "category": "UI library", "confidence": 95 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://linear.app/", "kind": "headers", "title": "Response headers for linear.app", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://linear.app/now/scaling-the-linear-sync-engine", "kind": "blog", "title": "Scaling the Linear Sync Engine", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://developers.linear.app/docs/graphql/working-with-the-graphql-api", "kind": "api", "title": "Linear GraphQL API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://linear.app/docs/exporting-data", "kind": "docs", "title": "Exporting data — Linear Docs", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://linear.app/pricing", "kind": "pricing", "title": "Linear Pricing", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://linear.app/integrations/github", "kind": "docs", "title": "Linear GitHub integration", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Linear routes traffic through Cloudflare with HSTS enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=63072000; includeSubDomains", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Response headers indicate Google Cloud infrastructure behind Cloudflare.", "quote": "via: 1.1 google", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Linear powers its instant UI with a custom local-first sync engine that hydrates workspace graphs into IndexedDB and streams incremental deltas.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F4", "claim": "Linear exposes a documented GraphQL API and webhooks for programmatic read/write access across issues, projects and teams.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F5", "claim": "Linear provides two-way GitHub integration that automatically links pull requests and updates issue statuses on merge.", "sourceId": "S6", "label": "stated", "topic": "feature" },
+    { "id": "F6", "claim": "Workspaces can export issues to CSV from settings or extract full data programmatically via the GraphQL API.", "sourceId": "S4", "label": "stated", "topic": "export" },
+    { "id": "F7", "claim": "API access and CSV export are included across plans, while SAML SSO and audit logs require Enterprise.", "sourceId": "S5", "label": "stated", "topic": "pricing" }
+  ],
+  "gaps": [
+    "Internal database engine and sync-server sharding topology beyond public engineering posts are not disclosed.",
+    "Exact rate-limit tiers for very high-volume GraphQL enterprise integrations were not tested."
+  ]
+}

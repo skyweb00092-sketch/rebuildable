@@ -1,0 +1,104 @@
+{
+  "slug": "posthog",
+  "name": "PostHog",
+  "domain": "posthog.com",
+  "url": "https://posthog.com",
+  "category": "Analytics",
+  "tagline": "Open-source all-in-one product OS combining event analytics, session replay, feature flags, A/B experimentation, surveys and a SQL data warehouse.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Self-host PostHog or compose ClickHouse directly",
+    "rationale": "Building just event analytics on ClickHouse takes a few weeks. Building PostHog's full product suite—autocapture, person-identity merging, rrweb session replays, edge-evaluated feature flags, Bayesian A/B testing, surveys and a multi-source HogQL warehouse—is a multi-year engineering marathon. Because PostHog's core is MIT-licensed and genuinely self-hostable, deploy it directly or compose narrow OSS tools (Umami + GrowthBook + OpenReplay) if you only want one piece.",
+    "bestFor": "Engineering teams wanting complete data ownership, EU/US self-hosting or custom event pipelines over ClickHouse without vendor lock-in.",
+    "notFor": "Rebuilding an all-in-one multi-product developer analytics suite from scratch when PostHog already gives away the core under MIT and prices cloud usage transparently."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "High-volume append-only event streams, retroactive person/anonymous-ID merging, rrweb DOM snapshots and external warehouse joins in ClickHouse.", "evidence": ["F2", "F3"] },
+    "integrations": { "score": 3, "reason": "SDKs across 10+ web/mobile/server languages, CDP destinations, batch warehouse exports (S3, BigQuery, Snowflake, Postgres) and data warehouse sources (Stripe, HubSpot).", "evidence": ["F5", "F6"] },
+    "realtime": { "score": 3, "reason": "Sub-50ms feature-flag evaluation APIs, live event streams and streaming Kafka ingestion pipelines feeding ClickHouse with minimal lag.", "evidence": ["F3", "F4"] },
+    "compliance": { "score": 3, "reason": "Captures behavioral user events and DOM session recordings; requires PII masking, GDPR deletion pipelines, EU/US hosting options and SOC 2 / HIPAA BAAs.", "evidence": ["F7"] },
+    "domain": { "score": 3, "reason": "Anonymous-to-identified user stitching, HogQL-to-ClickHouse SQL translation with tenant isolation, funnel/retention window queries and A/B statistical significance.", "evidence": ["F2", "F4"] },
+    "frontend": { "score": 3, "reason": "Complex insight query builders (trends, funnels, paths, retention), interactive DOM session-replay player with console/network timelines and dashboard layouts.", "evidence": ["F2"] },
+    "infra": { "score": 4, "reason": "Operating multi-tenant ClickHouse clusters, Kafka ingestion queues, Rust/Node capture services and cheap object storage for terabytes of session recordings.", "evidence": ["F3"] }
+  },
+  "coreScope": "A JS/server capture SDK, an HTTP event ingest endpoint writing to ClickHouse, basic user identification and a dashboard for event trends and multi-step funnels.",
+  "mvpScope": "Retention/path insights, anonymous-to-known person merging, rrweb DOM session replay stored in S3, local/remote feature flags with percentage rollouts, HogQL/SQL explorer, REST API and batch S3/warehouse exports.",
+  "biggestUncertainty": "Keeping ClickHouse query latency fast and memory bounded across arbitrary user-built funnels, person joins and HogQL queries without exploding multi-tenant infrastructure costs.",
+  "components": [
+    { "id": "capture-sdks", "name": "Web autocapture & server/mobile SDKs", "description": "Batched event capture, SPA pageviews, anonymous device IDs, identify/alias calls and offline retry queues.", "tier": "core", "days": [4, 7], "risk": "low" },
+    { "id": "ingestion-clickhouse", "name": "Kafka/queue ingestion & ClickHouse event store", "description": "High-throughput capture endpoints, schema validation, person-ID resolution and partitioned ClickHouse tables.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "trends-funnels", "name": "Product analytics engine (Trends, Funnels, Retention)", "description": "Parameterized ClickHouse SQL generator for time-series breakdowns, conversion windows and cohort filters.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "dashboards-auth", "name": "Projects, RBAC & interactive dashboards", "description": "Team auth, project API keys, drag-and-drop insight dashboards and shareable links.", "tier": "core", "days": [4, 7], "risk": "low" },
+    { "id": "session-replay", "name": "Session replay (rrweb) with PII masking", "description": "Compressed DOM mutation recording, S3 blob chunking, input redaction and synced playback with console/network logs.", "tier": "mvp", "days": [7, 13], "risk": "high" },
+    { "id": "feature-flags", "name": "Low-latency feature flags & local evaluation", "description": "Multivariate flags, cohort targeting, deterministic hash rollouts and SDK local-evaluation polling.", "tier": "mvp", "days": [4, 8], "risk": "medium" },
+    { "id": "ab-experiments", "name": "A/B experimentation & statistical calculator", "description": "Flag-linked experiment metrics, Bayesian/frequentist significance checks and guardrail alerts.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "api-batch-exports", "name": "REST Query API & scheduled batch exports", "description": "Full programmatic query access and durable Parquet/JSON exports to S3, BigQuery, Snowflake and Postgres.", "tier": "mvp", "days": [4, 7], "risk": "low" },
+    { "id": "hogql-warehouse", "name": "Sandboxed SQL dialect (HogQL) & external warehouse", "description": "Tenant-isolated AST-rewritten SQL engine joining product events with synced Stripe/CRM/Postgres tables.", "tier": "parity", "days": [12, 22], "risk": "high" },
+    { "id": "surveys-cdp-errors", "name": "In-app surveys, CDP webhooks & error tracking", "description": "Targeted popover surveys, real-time destination transforms, stack-trace symbolication and enterprise SSO.", "tier": "parity", "days": [12, 22], "risk": "medium" }
+  ],
+  "foundationDays": [3, 6],
+  "hardProblems": [
+    { "title": "Retroactive identity merging at ClickHouse query speed", "detail": "A user browses anonymously across three devices before signing up. Joining mutable person-ID mappings onto billions of immutable ClickHouse events without destroying query latency or RAM limits is a classic analytics headache.", "type": "data", "difficulty": "high", "evidence": ["F2", "F3"] },
+    { "title": "Multi-tenant ClickHouse operations and runaway user queries", "detail": "Giving customers arbitrary funnel builders and direct SQL (HogQL) over huge tables means one careless join can starve neighbouring tenants unless query rewriting, concurrency limits and read replicas are tightly engineered.", "type": "scale", "difficulty": "extreme", "evidence": ["F3", "F4"] },
+    { "title": "Maintaining an integrated multi-product suite without UX sprawl", "detail": "Shipping analytics, replay, flags, experiments, surveys and error tracking in one repo multiplies SDK bundle size pressure, billing meters and surface-area maintenance.", "type": "engineering", "difficulty": "high", "evidence": ["F2"] }
+  ],
+  "moat": [
+    "Beloved developer brand, transparent pricing and radical open-source engineering culture",
+    "Unified single-SDK multi-product suite replacing 4–5 separate analytics and flag vendors",
+    "Rich HogQL + CDP + data warehouse ecosystem built around ClickHouse"
+  ],
+  "platforms": [
+    { "name": "AWS (EKS, S3, MSK/Kafka) & ClickHouse Cloud/self-managed", "role": "Core event ingestion, OLAP storage and session-replay blob hosting", "risk": "High ClickHouse storage/RAM costs and ingestion bursts from unthrottled customer SDKs.", "evidence": ["F3"] },
+    { "name": "Vercel", "role": "Marketing site and handbook/docs hosting", "risk": "Minimal; completely decoupled from the core analytics ingestion and query clusters.", "evidence": ["F1"] }
+  ],
+  "stack": [
+    { "layer": "Marketing / docs edge", "choice": "Vercel", "label": "observed", "reason": "Response headers on posthog.com return server: Vercel, x-vercel-cache: HIT and 2-year HSTS.", "evidence": ["F1"] },
+    { "layer": "Analytics database", "choice": "ClickHouse + Apache Kafka", "label": "stated", "reason": "PostHog's open-source architecture streams ingested events through Kafka into ClickHouse for OLAP queries.", "evidence": ["F2", "F3"] },
+    { "layer": "Core backend & ingestion", "choice": "Python (Django), Rust (capture/flags) & Node.js (plugin/CDP server)", "label": "stated", "reason": "PostHog's public repository combines Django for the main API/HogQL with Rust capture services and Node.js ingestion workers.", "evidence": ["F2", "F3"] },
+    { "layer": "Metadata database", "choice": "PostgreSQL & Redis", "label": "stated", "reason": "Projects, dashboards, feature flag definitions and caches live in PostgreSQL and Redis.", "evidence": ["F2"] },
+    { "layer": "Frontend", "choice": "React, TypeScript & Kea state management", "label": "stated", "reason": "The open-source PostHog web app is built in TypeScript/React with rrweb for session replay.", "evidence": ["F2"] }
+  ],
+  "alternatives": [
+    { "name": "PostHog (Self-Hosted)", "url": "https://github.com/PostHog/posthog", "license": "MIT (with EE modules for advanced enterprise features)", "covers": "Full open-source PostHog stack—analytics, session replay, feature flags, A/B experiments and HogQL—deployable via Docker.", "missing": "Managed multi-node ClickHouse scaling, automatic cloud upgrades and some EE enterprise governance features.", "selfHostable": true },
+    { "name": "OpenReplay", "url": "https://github.com/openreplay/openreplay", "license": "ELv2 (source-available)", "covers": "Self-hosted session replay, DevTools inspection, co-browsing and basic product analytics.", "missing": "Feature flags, A/B experimentation, surveys and HogQL data warehouse.", "selfHostable": true },
+    { "name": "GrowthBook", "url": "https://github.com/growthbook/growthbook", "license": "MIT (with commercial EE)", "covers": "Warehouse-native feature flags and Bayesian/frequentist A/B experimentation directly on top of your own SQL warehouse.", "missing": "Event ingestion pipeline, session replay and general product analytics dashboards.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "yes", "note": "Built-in Batch Exports stream raw events to S3, BigQuery, Snowflake, Redshift and Postgres, plus CSV/HogQL exports and full MIT self-hosting.", "evidence": ["F2", "F6"] },
+    "api": { "status": "yes", "note": "Documented Capture, Feature Flags, Query (HogQL) and REST management APIs.", "evidence": ["F5"] },
+    "planGated": { "status": "no", "note": "APIs, HogQL queries, CSV exports and core MIT self-hosting have no plan paywall; cloud pricing is transparent usage-based with a generous free tier.", "evidence": ["F5", "F7"] },
+    "openFormats": { "status": "yes", "note": "Exports support standard Parquet, JSONLines and CSV, and queries return clean JSON.", "evidence": ["F5", "F6"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "ClickHouse", "category": "Analytics database", "confidence": 100 },
+    { "name": "Django", "category": "Backend framework", "confidence": 100 },
+    { "name": "React", "category": "UI library", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://posthog.com/", "kind": "headers", "title": "Response headers for posthog.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://github.com/PostHog/posthog", "kind": "repo", "title": "PostHog/posthog GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://posthog.com/handbook/engineering/clickhouse/architecture", "kind": "docs", "title": "PostHog ClickHouse & Ingestion Architecture Handbook", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://posthog.com/docs/sql", "kind": "docs", "title": "SQL (HogQL) & Insights documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://posthog.com/docs/api", "kind": "api", "title": "PostHog REST & Query API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://posthog.com/docs/cdp/batch-exports", "kind": "docs", "title": "Batch Exports to S3, BigQuery, Snowflake & Postgres", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://posthog.com/pricing", "kind": "pricing", "title": "PostHog Usage-Based Pricing & Compliance", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "PostHog serves posthog.com on Vercel with cache hits and two-year HSTS.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "PostHog's core repository is MIT-licensed and combines analytics, session replay, feature flags, experiments and surveys on Django, React, PostgreSQL and ClickHouse.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F3", "claim": "PostHog ingests events through Rust/Node capture services and Kafka into distributed ClickHouse clusters.", "sourceId": "S3", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "PostHog exposes a tenant-isolated SQL dialect (HogQL) alongside low-latency feature-flag and A/B experimentation tooling.", "sourceId": "S4", "label": "stated", "topic": "feature" },
+    { "id": "F5", "claim": "PostHog provides documented REST, Capture, Feature Flag and HogQL Query APIs across all plans.", "sourceId": "S5", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "PostHog supports scheduled Batch Exports in open formats (Parquet, JSONLines, CSV) to S3, BigQuery, Snowflake, Redshift and PostgreSQL.", "sourceId": "S6", "label": "stated", "topic": "export" },
+    { "id": "F7", "claim": "PostHog Cloud uses usage-based pricing with generous monthly free allowances, EU/US data residency and optional HIPAA/SOC 2 enterprise tiers.", "sourceId": "S7", "label": "stated", "topic": "pricing" }
+  ],
+  "gaps": [
+    "Exact production ClickHouse node count and raw petabyte ingestion volume fluctuate and were not snapshotted.",
+    "Enterprise-only SAML SSO and audit-log modules live under a commercial license outside the MIT core."
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "slug": "notion",
+  "name": "Notion",
+  "domain": "notion.so",
+  "url": "https://www.notion.so",
+  "category": "Productivity",
+  "tagline": "All-in-one block-based workspace combining collaborative documents, relational databases, wikis, projects and embedded AI.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork AppFlowy or Outline, scope down blocks",
+    "rationale": "Notion looks like a clean document editor until you realise every paragraph, row, toggle and synced embed is a versioned node in a real-time multiplayer graph with per-block permissions and relational views. Rebuilding both a rich block editor and a reactive spreadsheet-database engine from scratch takes years; pick either a wiki (Outline) or a block workspace (AppFlowy) and cut the surface area you do not need.",
+    "bestFor": "A team building a domain-specific workspace (engineering docs, CRM notes, research vault) where 15–20 block types beat Notion's 60+.",
+    "notFor": "Trying to out-Notion Notion as a general-purpose consumer + enterprise workspace; template ecosystems and muscle memory are brutal to displace."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "Everything is modelled as a tree of typed blocks with parent pointers, arbitrary JSON properties, backlinks, permissions and relational database queries across billions of records.", "evidence": ["F3", "F4"] },
+    "integrations": { "score": 3, "reason": "Public REST API, webhooks, OAuth integrations, Slack/GitHub/Jira sync and embedded third-party widgets, though the core product works standalone.", "evidence": ["F6"] },
+    "realtime": { "score": 4, "reason": "Multiplayer block editing with transaction logs, optimistic local caches, presence cursors and live database view updates across clients.", "evidence": ["F3", "F5"] },
+    "compliance": { "score": 4, "reason": "Enterprise wikis hold company secrets; buyers require SAML SSO, SCIM, granular page/block ACLs, audit logs and workspace-wide export controls.", "evidence": ["F8"] },
+    "domain": { "score": 4, "reason": "Combining a rich text/block tree with relational databases, rollups, formulas, multi-view filters/sorts and inheritance-based permissions is genuinely hard.", "evidence": ["F3", "F7"] },
+    "frontend": { "score": 5, "reason": "Cross-block selection, drag-and-drop nesting, slash commands, inline mentions, virtualised table/board/timeline/calendar views and offline IndexedDB caching.", "evidence": ["F5", "F7"] },
+    "infra": { "score": 4, "reason": "High write amplification from keystroke-level block transactions, sharded Postgres clusters, full-text search indexing and AI RAG pipelines at scale.", "evidence": ["F4"] }
+  },
+  "coreScope": "A block-based document editor with slash commands, nested pages, basic real-time sync for small teams, markdown export and workspace authentication.",
+  "mvpScope": "Rich block palette (headings, callouts, toggles, code, embeds), inline relational tables with filter/sort/board views, granular page sharing, full-text search, comments and a public REST API.",
+  "biggestUncertainty": "Whether your real-time sync and offline cache stay coherent when users drag subtrees, edit database schemas and change parent permissions concurrently.",
+  "components": [
+    { "id": "workspace-auth-acl", "name": "Workspaces, auth & hierarchical permissions", "description": "Account auth, teamspaces and inherited read/comment/edit ACLs down a page tree.", "tier": "core", "days": [4, 7], "risk": "medium" },
+    { "id": "block-data-model", "name": "Block tree storage & transaction API", "description": "Typed block schema, parent/child ordering, atomic batch mutations and undo history.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "block-editor", "name": "Rich block editor & slash menu", "description": "ProseMirror/TipTap or Slate editor supporting drag handles, nesting, markdown shortcuts and cross-block selection.", "tier": "core", "days": [8, 14], "risk": "high" },
+    { "id": "realtime-sync", "name": "Real-time multiplayer sync & presence", "description": "WebSocket subscriptions per page/block subtree with optimistic updates and conflict resolution.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "relational-databases", "name": "Inline databases & views (Table, Board, Calendar)", "description": "Typed property columns, filters, sorts, groupings and linked views over shared collections.", "tier": "mvp", "days": [10, 18], "risk": "high" },
+    { "id": "search-backlinks", "name": "Full-text search, mentions & backlinks", "description": "Permission-aware search indexing, quick-switcher modal and bidirectional page links.", "tier": "mvp", "days": [4, 7], "risk": "medium" },
+    { "id": "comments-history", "name": "Inline comments, notifications & page history", "description": "Anchored comment threads, @mentions, inbox feed and point-in-time version snapshots.", "tier": "mvp", "days": [4, 7], "risk": "medium" },
+    { "id": "public-api-import", "name": "REST API, webhooks & Markdown/CSV import-export", "description": "OAuth integrations, block CRUD endpoints and lossless-enough Markdown/HTML/CSV export.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "formulas-rollups", "name": "Formula language, relations & rollups", "description": "Expression parser, dependency graph and incremental recomputation across linked tables.", "tier": "parity", "days": [9, 16], "risk": "high" },
+    { "id": "offline-client-cache", "name": "Offline-first SQLite/IndexedDB client cache", "description": "Local block cache, queued offline mutations and fast cold-start rendering on desktop and web.", "tier": "parity", "days": [10, 18], "risk": "high" },
+    { "id": "enterprise-ai", "name": "Enterprise SSO/audit & workspace AI Q&A", "description": "SAML/SCIM, audit logs, workspace RAG search and inline AI writing tools.", "tier": "parity", "days": [8, 15], "risk": "medium" }
+  ],
+  "foundationDays": [4, 7],
+  "hardProblems": [
+    { "title": "Cross-block editing with multiplayer consistency", "detail": "Text CRDTs handle a single document well, but Notion allows selecting across multiple blocks, turning paragraphs into sub-pages, dragging nested trees and editing table rows simultaneously without corrupting parent pointers.", "type": "engineering", "difficulty": "extreme", "evidence": ["F3", "F5"] },
+    { "title": "Permission-aware queries over a universal block graph", "detail": "Every block can live inside another block with overridden sharing rules. Evaluating search, linked database views and backlinks without leaking titles or killing query latency is notoriously tricky.", "type": "data", "difficulty": "high", "evidence": ["F3", "F4"] },
+    { "title": "Keeping large databases and pages snappy in the browser", "detail": "Rendering thousands of interactive blocks or database rows with live formulas, relations and embeds pushes DOM, memory and local cache architectures to their limits.", "type": "engineering", "difficulty": "high", "evidence": ["F5", "F7"] }
+  ],
+  "moat": [
+    "Massive creator ecosystem of templates, tutorials and YouTube workflows",
+    "Organisational lock-in once company wikis, SOPs and project trackers live in interconnected blocks",
+    "Habitual slash-command UX that non-technical teams already know"
+  ],
+  "platforms": [
+    { "name": "AWS (Postgres / S3 / compute)", "role": "Primary sharded storage, file hosting and application infrastructure", "risk": "High storage and IOPS bills at massive block-mutation volume.", "evidence": ["F4"] },
+    { "name": "LLM API providers", "role": "Powers Notion AI Q&A, summarisation and autofill", "risk": "Per-token inference costs and strict enterprise zero-data-retention requirements.", "evidence": [] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Cloudflare", "label": "observed", "reason": "Response headers on notion.so and www.notion.so show server: cloudflare with cf-ray and HSTS preload.", "evidence": ["F1", "F2"] },
+    { "layer": "Primary database", "choice": "Sharded PostgreSQL", "label": "stated", "reason": "Notion engineering has publicly documented sharding PostgreSQL across hundreds of logical shards for its block store.", "evidence": ["F4"] },
+    { "layer": "Client runtime", "choice": "TypeScript, React & SQLite WASM cache", "label": "stated", "reason": "Notion engineering documented using SQLite compiled to WebAssembly in the browser to speed up page navigation.", "evidence": ["F5"] },
+    { "layer": "Desktop shell", "choice": "Electron", "label": "inferred", "reason": "Desktop apps wrap the web workspace with native tabs, local caching and OS integrations.", "evidence": [] },
+    { "layer": "Search & analytics", "choice": "Elasticsearch / OpenSearch + data lake", "label": "inferred", "reason": "Full-text workspace search and AI retrieval require dedicated inverted and vector indices outside transactional Postgres.", "evidence": [] },
+    { "layer": "Realtime layer", "choice": "Custom WebSocket pub/sub + transaction queue", "label": "inferred", "reason": "Block updates propagate via persistent connections keyed by block/page subscriptions.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "AppFlowy", "url": "https://github.com/AppFlowy-IO/AppFlowy", "license": "AGPL-3.0", "covers": "Block editor, kanban/grid/calendar databases, local-first Rust/Flutter architecture and self-hosting.", "missing": "Notion's web polish, formula richness and third-party integration ecosystem.", "selfHostable": true },
+    { "name": "AFFiNE", "url": "https://github.com/toeverything/AFFiNE", "license": "MIT (with EE modules)", "covers": "Local-first block docs, whiteboards, CRDT sync (Yjs/OctoBase) and clean web UI.", "missing": "Mature relational database rollups, formulas and enterprise admin controls.", "selfHostable": true },
+    { "name": "Outline", "url": "https://github.com/outline/outline", "license": "BSL-1.1", "covers": "Fast team wiki, nested docs, real-time editing, Slack integration, SSO and clean Markdown exports.", "missing": "Relational databases, views and arbitrary block-app building.", "selfHostable": true },
+    { "name": "Anytype", "url": "https://github.com/anyproto/anytype-ts", "license": "Any Source Available License 1.0", "covers": "Local-first, end-to-end encrypted object graph with Notion-like pages and sets.", "missing": "Simple multi-user SaaS web collaboration and standard open-source licensing.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Workspaces export to Markdown, HTML, CSV and PDF, but relational links, formulas, views, synced blocks and comments lose structure on export.", "evidence": ["F9"] },
+    "api": { "status": "yes", "note": "Documented public REST API for pages, blocks, databases and search, though certain complex block types and views remain unsupported.", "evidence": ["F6"] },
+    "planGated": { "status": "partial", "note": "Basic page/workspace Markdown export is available on all plans, while bulk PDF export and audit/compliance exports require higher tiers.", "evidence": ["F8", "F9"] },
+    "openFormats": { "status": "partial", "note": "Text exports as Markdown/HTML and tables as CSV, but database schemas, formulas and workspace graphs have no open lossless format.", "evidence": ["F9"] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "React", "category": "UI library", "confidence": 95 },
+    { "name": "WebAssembly", "category": "Browser runtime", "confidence": 90 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://notion.so/", "kind": "headers", "title": "Response headers for notion.so", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://www.notion.so/blog/data-model-behind-notion", "kind": "blog", "title": "The data model behind Notion's flexibility", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://www.notion.so/blog/sharding-postgres-at-notion", "kind": "blog", "title": "Herding elephants: Lessons learned from sharding Postgres at Notion", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://www.notion.so/blog/how-we-sped-up-notion-in-the-browser-with-wasm-sqlite", "kind": "blog", "title": "How we sped up Notion in the browser with WASM SQLite", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://developers.notion.com/", "kind": "api", "title": "Notion API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://www.notion.so/help/back-up-your-data", "kind": "docs", "title": "Export your content — Notion Help Center", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://www.notion.so/pricing", "kind": "pricing", "title": "Notion Pricing & Enterprise plans", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Notion serves its web entrypoints behind Cloudflare with HSTS preload enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Requests to www.notion.so redirect via HTTP 301 to https://www.notion.com/ through Cloudflare.", "quote": "HTTP/2 301 … location: https://www.notion.com/", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Notion models pages, text, callouts and database records uniformly as typed blocks arranged in a parent-child tree.", "sourceId": "S2", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Notion stores its block data in a horizontally sharded PostgreSQL architecture.", "sourceId": "S3", "label": "stated", "topic": "scale" },
+    { "id": "F5", "claim": "Notion uses SQLite compiled to WebAssembly in the web client for local caching and faster page loads.", "sourceId": "S4", "label": "stated", "topic": "stack" },
+    { "id": "F6", "claim": "Notion provides a documented public REST API and OAuth integration model for reading and writing pages and databases.", "sourceId": "S5", "label": "stated", "topic": "api" },
+    { "id": "F7", "claim": "Notion databases support multiple interactive views including tables, boards, calendars and timelines with formulas and relations.", "sourceId": "S2", "label": "stated", "topic": "feature" },
+    { "id": "F8", "claim": "SAML SSO, SCIM provisioning, audit logs and advanced workspace export controls are gated to Business and Enterprise plans.", "sourceId": "S7", "label": "stated", "topic": "security" },
+    { "id": "F9", "claim": "Users can export pages and workspaces as Markdown, CSV, HTML or PDF, with bulk PDF export restricted to higher-tier plans.", "sourceId": "S6", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Current shard count and internal real-time transaction server implementation details beyond public blog posts are not disclosed.",
+    "Exact AI retrieval architecture and model routing policies are proprietary."
+  ]
+}

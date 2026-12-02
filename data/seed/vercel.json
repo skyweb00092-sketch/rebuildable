@@ -1,0 +1,104 @@
+{
+  "slug": "vercel",
+  "name": "Vercel",
+  "domain": "vercel.com",
+  "url": "https://vercel.com",
+  "category": "Developer Tools",
+  "tagline": "Frontend cloud and serverless deployment platform pairing Git-triggered preview builds with a global edge network and deep Next.js integration.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "compose",
+    "headline": "Compose Coolify or Cloudflare with Docker builds",
+    "rationale": "The Git-push-to-URL developer workflow can be reproduced in a weekend with Coolify, Dokploy or a small Buildpacks + Cloudflare setup. What makes Vercel genuinely hard to replicate at parity is its global Anycast edge network, DDoS/WAF mitigation, zero-cold-start serverless compute orchestration and tight framework-defined infrastructure for Next.js (ISR, image optimisation, skew protection). Compose existing clouds rather than building a global CDN.",
+    "bestFor": "Teams wanting predictable fixed-cost hosting for Next.js/Node/container apps on their own VPS or AWS account via Coolify, Dokploy or OpenNext.",
+    "notFor": "Building a commercial multi-tenant global CDN and serverless PaaS from scratch against Cloudflare, AWS and Vercel."
+  },
+  "dimensions": {
+    "data": { "score": 3, "reason": "Immutable deployment artifacts, build logs, custom domain TLS certificates, environment secrets and distributed ISR cache invalidations.", "evidence": ["F3", "F5"] },
+    "integrations": { "score": 4, "reason": "Tight GitHub/GitLab/Bitbucket PR preview bots, marketplace integrations (databases, observability, CMS) and OAuth/webhook flows.", "evidence": ["F5"] },
+    "realtime": { "score": 3, "reason": "Live streaming build and runtime logs, instant global cache purges and sub-second atomic deployment rollbacks.", "evidence": ["F3"] },
+    "compliance": { "score": 4, "reason": "Multi-tenant untrusted code execution demands strong VM/sandbox isolation, WAF/DDoS protection, encrypted secrets, SOC 2 and RBAC.", "evidence": ["F4", "F7"] },
+    "domain": { "score": 3, "reason": "Framework-defined infrastructure: parsing build outputs (Build Output API) into static assets, edge middleware, serverless functions and ISR caches.", "evidence": ["F3", "F6"] },
+    "frontend": { "score": 3, "reason": "Polished deployment dashboard, log viewers, preview comment toolbar, analytics charts and firewall rule builder.", "evidence": ["F2"] },
+    "infra": { "score": 5, "reason": "Global Anycast edge POPs, automated ACME TLS for millions of custom domains, isolated container build fleets, DDoS mitigation and serverless compute scheduling.", "evidence": ["F3", "F4"] }
+  },
+  "coreScope": "Connect a GitHub repo, run an isolated container build on push, deploy immutable static + Node server bundles to a reverse proxy with automatic HTTPS and a preview URL.",
+  "mvpScope": "PR preview comments, encrypted per-environment variables, atomic zero-downtime promotion and rollback, custom domain TLS provisioning, streaming build/runtime logs, CLI and REST API.",
+  "biggestUncertainty": "Running secure multi-tenant untrusted builds and serverless compute with fast cold starts, abuse/crypto-miner prevention and global edge caching without massive cloud bills.",
+  "components": [
+    { "id": "git-webhooks-auth", "name": "GitHub/GitLab integration & team auth", "description": "OAuth app installs, push/PR webhooks, commit status checks and preview URL comments.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "sandboxed-builder", "name": "Isolated build pipeline & artifact store", "description": "Ephemeral Firecracker/Docker build workers with layer caching, framework detection and immutable bundle storage.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "edge-router-tls", "name": "Custom-domain reverse proxy & automated TLS", "description": "On-demand ACME/Let's Encrypt cert issuance, wildcard preview subdomains and atomic route switching.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "env-secrets-cli", "name": "Env vars, secrets encryption & deploy CLI", "description": "Scoped dev/preview/prod secrets, instant rollbacks and a developer CLI + REST API.", "tier": "core", "days": [3, 6], "risk": "low" },
+    { "id": "serverless-compute", "name": "Serverless / container runtime & auto-scaling", "description": "Scale-to-zero HTTP function or microVM execution, cold-start optimisation and regional routing.", "tier": "mvp", "days": [8, 15], "risk": "high" },
+    { "id": "streaming-logs-ui", "name": "Dashboard & real-time build/runtime log streaming", "description": "Deployment history, live log tailing, domain DNS verification UI and usage metering.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "isr-image-cache", "name": "Distributed ISR cache & on-the-fly image optimiser", "description": "Tag-based cache revalidation, stale-while-revalidate edge caching and WebP/AVIF resizing.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "edge-middleware-waf", "name": "V8 edge middleware, rate limiting & WAF", "description": "Low-latency request rewriting at the edge, DDoS absorption and custom firewall rules.", "tier": "parity", "days": [12, 22], "risk": "high" },
+    { "id": "abuse-billing-guard", "name": "Multi-tenant abuse detection & spend caps", "description": "Detecting phishing sites, build crypto-miners, egress spikes and enforcing hard usage budgets.", "tier": "parity", "days": [7, 13], "risk": "high" },
+    { "id": "enterprise-observability", "name": "Log drains, SAML SSO, audit logs & RBAC", "description": "Datadog/OpenTelemetry drains, enterprise SSO, deployment protection and team permissions.", "tier": "parity", "days": [6, 11], "risk": "medium" }
+  ],
+  "foundationDays": [4, 7],
+  "hardProblems": [
+    { "title": "Global edge routing, DDoS mitigation and millions of TLS certs", "detail": "Terminating TLS for millions of arbitrary customer domains across global POPs while surviving Layer-7 DDoS attacks and keeping cache invalidations near-instant is heavy network engineering.", "type": "scale", "difficulty": "extreme", "evidence": ["F3", "F4"] },
+    { "title": "Framework-defined infrastructure and Next.js fidelity", "detail": "Translating Next.js server components, partial prerendering, ISR cache tags, image optimisation and skew protection cleanly into distributed primitives is far subtler than running `npm start` in a container.", "type": "engineering", "difficulty": "high", "evidence": ["F3", "F6"] },
+    { "title": "Abuse prevention in a public free-tier PaaS", "detail": "Any platform offering free builds and free HTTPS subdomains immediately attracts phishing campaigns, botnets and crypto-miners; automated trust-and-safety systems are mandatory.", "type": "platform", "difficulty": "high", "evidence": ["F4"] }
+  ],
+  "moat": [
+    "Stewardship of Next.js, Turborepo and the AI SDK creating a natural framework-to-hosting funnel",
+    "Best-in-class Git preview UX and zero-configuration developer onboarding",
+    "Global Anycast edge network, firewall and serverless Fluid Compute infrastructure"
+  ],
+  "platforms": [
+    { "name": "AWS (Lambda / S3 / compute)", "role": "Underlying serverless and regional compute infrastructure behind Vercel's edge", "risk": "Cloud compute and bandwidth margins at high customer traffic.", "evidence": ["F3"] },
+    { "name": "GitHub / GitLab", "role": "Primary source-control trigger for builds and PR previews", "risk": "GitHub outages stall customer CI/CD workflows; webhook and token limits.", "evidence": ["F5"] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on vercel.com return server: Vercel, x-vercel-cache: HIT and HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Web framework & CMS", "choice": "Next.js & Payload CMS", "label": "observed", "reason": "Response headers on vercel.com expose x-powered-by: Next.js, Payload.", "evidence": ["F2"] },
+    { "layer": "Edge & Compute", "choice": "Custom Rust/Go edge proxies, V8 isolates & AWS-backed serverless compute", "label": "stated", "reason": "Vercel's architecture docs detail its global Edge Network, V8 Edge Runtime and serverless/Fluid compute layer.", "evidence": ["F3"] },
+    { "layer": "Deployment contract", "choice": "Build Output API (filesystem-based spec)", "label": "stated", "reason": "Vercel publishes the open Build Output API specification mapping framework outputs to edge and compute primitives.", "evidence": ["F6"] },
+    { "layer": "Control plane", "choice": "TypeScript / Go microservices & distributed metadata stores", "label": "inferred", "reason": "High-throughput routing tables, domain configs and deployment records require low-latency replicated metadata.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Coolify", "url": "https://github.com/coollabsio/coolify", "license": "Apache-2.0", "covers": "Self-hosted Git-push PaaS with preview deployments, Docker/Nixpacks builds, automatic TLS and managed databases on your own servers.", "missing": "Global Anycast edge network, managed DDoS/WAF and Next.js-specific ISR edge primitives.", "selfHostable": true },
+    { "name": "Dokploy", "url": "https://github.com/Dokploy/dokploy", "license": "Apache-2.0", "covers": "Clean self-hosted deployment panel using Docker/Traefik with Git triggers, rollbacks and database provisioning.", "missing": "Multi-region serverless auto-scaling and global edge caching.", "selfHostable": true },
+    { "name": "OpenNext", "url": "https://github.com/opennextjs/opennextjs-aws", "license": "MIT", "covers": "Open-source adapter translating Next.js builds (SSR, ISR, image optimisation, middleware) to AWS or Cloudflare.", "missing": "Turnkey Git preview dashboard and team management UI.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Application code lives in your own Git repository and deploys via Node/Docker/OpenNext, while Vercel-specific Edge Config, firewall rules and Blob/KV state require separate migration.", "evidence": ["F6", "F8"] },
+    "api": { "status": "yes", "note": "Comprehensive REST API and CLI for deployments, domains, env vars, projects and team configuration.", "evidence": ["F5"] },
+    "planGated": { "status": "partial", "note": "Core CLI, REST API and Git deployments are open on Hobby, while log drains, audit logs and enterprise firewall/SSO controls require Pro or Enterprise.", "evidence": ["F7"] },
+    "openFormats": { "status": "yes", "note": "Projects are standard Git repos with JSON configuration (vercel.json) and an open Build Output API spec.", "evidence": ["F6"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 100 },
+    { "name": "Payload CMS", "category": "CMS", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://vercel.com/", "kind": "headers", "title": "Response headers for vercel.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://vercel.com/docs/edge-network/overview", "kind": "docs", "title": "Vercel Edge Network & Compute overview", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://vercel.com/docs/security/vercel-waf", "kind": "security", "title": "Vercel Firewall, DDoS Mitigation & Security", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://vercel.com/docs/rest-api", "kind": "api", "title": "Vercel REST API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://vercel.com/docs/build-output-api/v3", "kind": "docs", "title": "Build Output API v3 specification", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://vercel.com/pricing", "kind": "pricing", "title": "Vercel Pricing", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://nextjs.org/docs/app/building-your-application/deploying", "kind": "docs", "title": "Next.js Self-Hosting & Deployment Docs", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Vercel serves vercel.com from its own Edge Network with cache hits and HSTS preload.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Vercel's marketing site advertises Next.js and Payload in its response headers.", "quote": "x-powered-by: Next.js, Payload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Vercel combines a global Edge Network, V8 Edge Functions, incremental static regeneration caching and serverless compute backed by regional cloud infrastructure.", "sourceId": "S2", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "Vercel provides multi-layer DDoS mitigation, a customisable WAF and SOC 2 compliance across its hosting platform.", "sourceId": "S3", "label": "stated", "topic": "security" },
+    { "id": "F5", "claim": "Vercel offers a documented REST API, CLI and GitHub/GitLab/Bitbucket PR preview integrations.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Vercel's open Build Output API translates framework builds into static files, edge middleware and serverless functions.", "sourceId": "S5", "label": "stated", "topic": "platform" },
+    { "id": "F7", "claim": "Log drains, audit logs, SAML SSO and advanced team RBAC require Pro or Enterprise plans.", "sourceId": "S6", "label": "stated", "topic": "pricing" },
+    { "id": "F8", "claim": "Next.js applications hosted on Vercel can also be self-hosted as standard Node.js servers or Docker containers.", "sourceId": "S7", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Exact split between bare-metal Anycast POPs and AWS regional compute is not publicly broken down.",
+    "Internal build-cache storage engine and Firecracker/sandbox configuration details are proprietary."
+  ]
+}

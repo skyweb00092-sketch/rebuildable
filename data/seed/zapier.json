@@ -1,0 +1,100 @@
+{
+  "slug": "zapier",
+  "name": "Zapier",
+  "domain": "zapier.com",
+  "url": "https://zapier.com",
+  "category": "Automation",
+  "tagline": "No-code workflow automation platform connecting 7,000+ SaaS apps through event triggers, polling jobs, branching logic and multi-step actions.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork n8n or Activepieces, build key connectors",
+    "rationale": "A DAG workflow engine with retries, webhooks and OAuth token storage is a manageable 4-week build. Zapier's real fortress is maintaining 7,000+ third-party SaaS integrations across flaky webhooks, shifting OAuth scopes, pagination quirks and rate limits. Fork n8n or Activepieces to inherit hundreds of maintained connectors and focus your engineering time on the 15 integrations your users actually depend on.",
+    "bestFor": "Internal ops teams or SaaS builders who want self-hosted automation with predictable compute costs instead of per-task Zapier bills.",
+    "notFor": "Trying to replicate Zapier's 7,000-app long tail from scratch; connector maintenance alone consumes an entire engineering org and partner ecosystem."
+  },
+  "dimensions": {
+    "data": { "score": 3, "reason": "Workflow DAGs, encrypted OAuth credentials, deduplication tables for polled triggers and searchable step-by-step execution histories.", "evidence": ["F3", "F5"] },
+    "integrations": { "score": 5, "reason": "Over 7,000 third-party app connectors spanning OAuth2, API keys, webhooks, polling deduplication and partner-maintained CLI schemas.", "evidence": ["F2", "F4"] },
+    "realtime": { "score": 3, "reason": "Instant webhook triggers alongside millions of scheduled 1-to-15 minute polling jobs with burst queuing and backoff.", "evidence": ["F5"] },
+    "compliance": { "score": 3, "reason": "Processes sensitive cross-app payloads and long-lived OAuth tokens; requires encrypted secret vaults, RBAC, SOC 2 and payload retention controls.", "evidence": ["F6"] },
+    "domain": { "score": 3, "reason": "Deduplication of polled records, idempotent retries, dynamic field-schema introspection, branching paths, looping and rate-limit replay queues.", "evidence": ["F4", "F5"] },
+    "frontend": { "score": 3, "reason": "Visual step/branch canvas, live sample-payload pill mapper, test-step inspector and searchable task history debugger.", "evidence": ["F3"] },
+    "infra": { "score": 4, "reason": "High-throughput multi-tenant task scheduler, isolated JS/Python code-step sandboxes, dead-letter queues and noisy-neighbour rate protection.", "evidence": ["F5"] }
+  },
+  "coreScope": "A multi-step workflow runner with encrypted OAuth credential storage, webhook triggers, a 10-connector adapter SDK, visual step mapping and execution logs with retry.",
+  "mvpScope": "Polling trigger scheduler with deduplication, branching paths/filters, field transformers, sandboxed JS/Python code steps, 50+ high-value connectors, error alerts and a connector CLI.",
+  "biggestUncertainty": "The unending maintenance tax of upstream SaaS API deprecations, OAuth app reviews, broken webhooks and rate-limit changes across dozens of third-party vendors.",
+  "components": [
+    { "id": "auth-secrets-vault", "name": "Workspaces & encrypted OAuth/API-key vault", "description": "Envelope-encrypted credential storage, automatic OAuth2 token refresh and shared team connections.", "tier": "core", "days": [3, 6], "risk": "medium" },
+    { "id": "workflow-dag-engine", "name": "Durable step execution engine & retries", "description": "Queue-backed DAG runner with exponential backoff, per-step timeouts, replayable payloads and idempotency keys.", "tier": "core", "days": [5, 10], "risk": "high" },
+    { "id": "trigger-ingest", "name": "Webhook receivers & deduplicated polling scheduler", "description": "Dynamic per-workflow webhook URLs plus cron polling workers tracking seen record IDs.", "tier": "core", "days": [5, 9], "risk": "high" },
+    { "id": "connector-sdk", "name": "Typed connector SDK & initial 15–20 core apps", "description": "Declarative schema for triggers, actions, dynamic dropdowns and auth flows (Slack, Google, HubSpot, Stripe, etc.).", "tier": "core", "days": [7, 14], "risk": "high" },
+    { "id": "visual-builder-ui", "name": "Visual workflow editor & payload field mapper", "description": "Step-by-step canvas, live test-step execution and variable pill autocomplete from previous step outputs.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "logic-transforms", "name": "Filters, branching paths, loops & formatters", "description": "Conditional routing, array iteration, date/text/math formatters and delay-until steps.", "tier": "mvp", "days": [4, 7], "risk": "low" },
+    { "id": "code-sandbox", "name": "Sandboxed JavaScript / Python code steps", "description": "Isolated microVM/V8 workers allowing users to run custom transform scripts safely with memory/CPU caps.", "tier": "mvp", "days": [4, 8], "risk": "high" },
+    { "id": "run-history-alerts", "name": "Task run debugger, replay & failure alerting", "description": "Searchable execution traces, manual/auto replay on outage recovery and billing task metering.", "tier": "mvp", "days": [4, 7], "risk": "low" },
+    { "id": "partner-platform", "name": "Public Developer Platform & versioned app registry", "description": "CLI and partner portal allowing third-party SaaS vendors to build, test and publish connectors themselves.", "tier": "parity", "days": [12, 22], "risk": "high" },
+    { "id": "tables-interfaces-ai", "name": "Built-in Tables, Interfaces, Chatbots & enterprise RBAC", "description": "Companion lightweight database/forms suite, AI step generation, SAML SSO and governance controls.", "tier": "parity", "days": [14, 26], "risk": "medium" }
+  ],
+  "foundationDays": [3, 5],
+  "hardProblems": [
+    { "title": "The 7,000-connector maintenance and partner ecosystem moat", "detail": "Writing one connector takes a day; keeping thousands working across API version sunsets, OAuth verification reviews and weird webhook payload changes requires an external developer platform where SaaS vendors maintain their own apps.", "type": "network-effects", "difficulty": "extreme", "evidence": ["F2", "F4"] },
+    { "title": "Deduplicating flaky polling triggers at massive scale", "detail": "Most SaaS APIs lack reliable webhooks. Polling millions of endpoints every minute without missing updates, firing duplicate Zaps or getting IP-banned by upstream rate limits is subtle distributed scheduling work.", "type": "scale", "difficulty": "high", "evidence": ["F5"] },
+    { "title": "Graceful replay and partial-failure handling across side effects", "detail": "When step 4 of a 7-step workflow fails because Salesforce timed out, you cannot blindly re-run step 2 (which already charged Stripe). Designing safe replay and error-handling UX is hard.", "type": "engineering", "difficulty": "high", "evidence": ["F3", "F5"] }
+  ],
+  "moat": [
+    "7,000+ app directory where third-party SaaS vendors maintain their own Zapier integrations",
+    "Massive SEO footprint capturing almost every 'connect App A to App B' search query",
+    "Deep switching friction once hundreds of undocumented business workflows run on Zapier"
+  ],
+  "platforms": [
+    { "name": "Third-party SaaS OAuth & webhook APIs", "role": "Every trigger and action depends on external vendor APIs", "risk": "Upstream deprecations, pricing changes, strict OAuth security assessments (Google CASA) and rate limits.", "evidence": ["F2", "F4"] },
+    { "name": "AWS & Vercel", "role": "Cloud execution infrastructure and marketing/CDN edge", "risk": "High worker concurrency and sandbox compute costs during webhook storms.", "evidence": ["F1"] }
+  ],
+  "stack": [
+    { "layer": "Web edge / CDN", "choice": "Vercel behind Amazon CloudFront", "label": "observed", "reason": "Response headers on zapier.com show server: Vercel, x-vercel-cache: HIT and via: 1.1 ...cloudfront.net (CloudFront).", "evidence": ["F1"] },
+    { "layer": "Developer platform runtime", "choice": "Node.js / AWS Lambda-style isolated connector execution", "label": "stated", "reason": "Zapier Platform CLI bundles third-party JavaScript/Node.js integration apps for serverless execution.", "evidence": ["F4"] },
+    { "layer": "Core backend", "choice": "Python / Django + Node.js execution workers", "label": "inferred", "reason": "Zapier's long-standing Python/Django application core paired with Node.js connector runners and queue workers.", "evidence": [] },
+    { "layer": "Database & queues", "choice": "PostgreSQL, Redis & distributed task queues (Celery/SQS)", "label": "inferred", "reason": "Relational workflow definitions with high-throughput queues for polling, webhook fan-out and retries.", "evidence": [] },
+    { "layer": "Frontend", "choice": "React & TypeScript", "label": "inferred", "reason": "Visual workflow DAG editor, field-mapping inputs and task history UI.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "n8n", "url": "https://github.com/n8n-io/n8n", "license": "Sustainable Use License (source-available, free self-hosting)", "covers": "Visual node-based automation with 400+ integrations, branching, loops, JS/Python code nodes, AI agents and self-hosting.", "missing": "Zapier's 7,000-app long tail and pure OSI open-source license for white-label SaaS resale.", "selfHostable": true },
+    { "name": "Activepieces", "url": "https://github.com/activepieces/activepieces", "license": "MIT (with EE paid features)", "covers": "Clean Zapier-like visual workflow builder, TypeScript piece SDK, 200+ connectors and permissive MIT core.", "missing": "Long-tail niche connectors and Zapier's companion Tables/Interfaces suite.", "selfHostable": true },
+    { "name": "Windmill", "url": "https://github.com/windmill-labs/windmill", "license": "AGPL-3.0", "covers": "Developer-first durable workflows, scripts (TS/Python/Go/Bash), schedules, webhooks and auto-generated UIs.", "missing": "Non-technical no-code polish and pre-built SaaS connector catalog.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Accounts can export Zap definitions as JSON, but those definitions reference Zapier's proprietary connector schemas and cannot execute outside Zapier.", "evidence": ["F7"] },
+    "api": { "status": "partial", "note": "Zapier offers a Platform CLI/Partner API and Workflow API, but it is primarily aimed at publishing integrations and embedding Zaps rather than portable workflow CRUD.", "evidence": ["F4"] },
+    "planGated": { "status": "yes", "note": "Multi-step Zaps, webhooks, filters, paths, faster polling intervals and higher task volumes are strictly gated behind paid plans.", "evidence": ["F5", "F6"] },
+    "openFormats": { "status": "partial", "note": "Workflow exports use JSON, yet trigger/action mappings and auth bindings are Zapier-specific with no open standard runtime.", "evidence": ["F7"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://zapier.com/", "kind": "headers", "title": "Response headers for zapier.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://zapier.com/apps", "kind": "docs", "title": "Zapier App Directory", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://platform.zapier.com/", "kind": "api", "title": "Zapier Developer Platform & CLI documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://zapier.com/pricing", "kind": "pricing", "title": "Zapier Pricing & Plan Features", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://help.zapier.com/hc/en-us/articles/8496241696141-Export-your-Zaps-and-account-data", "kind": "docs", "title": "Export your Zaps and account data — Zapier Help", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Zapier serves zapier.com via Vercel behind Amazon CloudFront with HSTS preload.", "quote": "server: Vercel … x-vercel-cache: HIT … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Zapier's directory spans over 7,000 third-party web applications and services.", "sourceId": "S2", "label": "stated", "topic": "platform" },
+    { "id": "F3", "claim": "Users build multi-step workflows with triggers, filters, branching paths, formatters and replayable task history.", "sourceId": "S4", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Zapier provides a Node.js-based Developer Platform CLI enabling SaaS vendors to publish and version their own integrations.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F5", "claim": "Polling intervals (15-minute vs 1-2 minute), webhook steps, multi-step workflows and task volume limits depend on subscription tier.", "sourceId": "S4", "label": "stated", "topic": "pricing" },
+    { "id": "F6", "claim": "Advanced admin permissions, SAML SSO, custom data retention and audit logs are gated to Team and Enterprise tiers.", "sourceId": "S4", "label": "stated", "topic": "security" },
+    { "id": "F7", "claim": "Zapier allows exporting Zap configurations as JSON from account settings, though workflows remain tied to Zapier's app schemas.", "sourceId": "S5", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal scheduler throughput, queue topology and connector sandboxing details are not publicly disclosed.",
+    "Exact split between partner-maintained vs Zapier-maintained connectors in the 7,000+ catalog is not published."
+  ]
+}

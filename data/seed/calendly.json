@@ -1,0 +1,104 @@
+{
+  "slug": "calendly",
+  "name": "Calendly",
+  "domain": "calendly.com",
+  "url": "https://calendly.com",
+  "category": "Productivity",
+  "tagline": "Scheduling links that let invitees book time against a host's real calendar availability, plus routing, payments, an AI notetaker and a public API.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "medium",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork Cal.com, focus on one niche",
+    "rationale": "The booking page itself is easy. The expensive parts are calendar sync across Google, Microsoft and CalDAV, time-zone-correct availability, and dozens of integrations. Cal.com already ships all three under an open-source licence, so the fastest credible path is forking it and differentiating on a vertical workflow rather than rebuilding sync.",
+    "bestFor": "A team building scheduling for one vertical (clinics, tutors, recruiting) that needs to own the booking UX and data.",
+    "notFor": "Anyone expecting to win general-purpose scheduling on features alone; distribution and integrations are the moat."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Users, event types, availability rules and bookings are small relational records.", "evidence": [] },
+    "integrations": { "score": 4, "reason": "Two-way sync with Google Calendar, Microsoft 365 and CalDAV, plus video-conferencing, CRM and payment integrations, each with its own OAuth, webhooks and quotas.", "evidence": ["F5", "F6"] },
+    "realtime": { "score": 3, "reason": "Availability must reflect calendar changes within seconds to avoid double bookings; needs push notifications from providers and short-lived caches.", "evidence": [] },
+    "compliance": { "score": 3, "reason": "Holds calendar contents of enterprise users; buyers expect SSO, admin controls and a security programme.", "evidence": ["F4"] },
+    "domain": { "score": 3, "reason": "Availability is a constraint problem: buffers, minimum notice, daily caps, round-robin and collective team slots across time zones and DST transitions.", "evidence": [] },
+    "frontend": { "score": 2, "reason": "Booking page, availability editor and embed widgets are standard forms and calendars.", "evidence": ["F7"] },
+    "infra": { "score": 2, "reason": "Reminder emails, webhook delivery and background calendar sync jobs on a standard queue.", "evidence": [] }
+  },
+  "coreScope": "A host connects Google Calendar, defines one event type and weekly hours, and an invitee books a free slot from a public link that creates the calendar event and sends confirmation emails.",
+  "mvpScope": "Google and Microsoft calendar sync, multiple event types, buffers and minimum notice, team round-robin, reminders, embeds, Stripe payments and a webhook API.",
+  "biggestUncertainty": "How much effort provider-specific sync edge cases (recurring events, shared calendars, push-channel expiry) take before double bookings stop.",
+  "components": [
+    { "id": "auth-workspaces", "name": "Accounts, workspaces & OAuth connections", "description": "Sign-in, team workspaces and storing refresh tokens for calendar providers.", "tier": "core", "days": [2, 3], "risk": "low" },
+    { "id": "google-sync", "name": "Google Calendar free/busy + event creation", "description": "Read busy blocks, create events with conferencing links, handle token refresh.", "tier": "core", "days": [3, 5], "risk": "medium" },
+    { "id": "availability-engine", "name": "Availability engine", "description": "Weekly hours, date overrides, buffers, minimum notice and slot generation in the invitee's time zone.", "tier": "core", "days": [3, 6], "risk": "high" },
+    { "id": "booking-page", "name": "Public booking page", "description": "Event page, slot picker, invitee form, confirmation and reschedule/cancel links.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "notifications", "name": "Email confirmations & reminders", "description": "Transactional email with ICS attachments and scheduled reminders.", "tier": "core", "days": [1, 2], "risk": "low" },
+    { "id": "microsoft-caldav", "name": "Microsoft 365 + CalDAV sync", "description": "Graph API and CalDAV adapters behind one calendar interface, with push subscriptions.", "tier": "mvp", "days": [4, 8], "risk": "high" },
+    { "id": "team-scheduling", "name": "Round-robin & collective events", "description": "Distribute bookings across hosts and find overlapping availability for groups.", "tier": "mvp", "days": [3, 6], "risk": "medium" },
+    { "id": "payments", "name": "Paid bookings", "description": "Stripe checkout before confirmation, refunds on cancel.", "tier": "mvp", "days": [2, 3], "risk": "low" },
+    { "id": "embeds-webhooks", "name": "Embeds, webhooks & public API", "description": "Inline/popup embed script, signed webhooks and a REST API for bookings.", "tier": "mvp", "days": [3, 5], "risk": "medium" },
+    { "id": "routing-forms", "name": "Routing forms", "description": "Qualify invitees with a form and route them to the right host or event.", "tier": "parity", "days": [3, 5], "risk": "medium" },
+    { "id": "ai-notetaker", "name": "AI meeting notetaker", "description": "Join calls, transcribe and summarise into action items.", "tier": "parity", "days": [8, 15], "risk": "high" },
+    { "id": "admin-sso", "name": "Admin controls & SSO", "description": "SAML SSO, SCIM provisioning, managed event types and audit logs.", "tier": "parity", "days": [5, 9], "risk": "medium" }
+  ],
+  "foundationDays": [3, 5],
+  "hardProblems": [
+    { "title": "Never double-book", "detail": "Busy data comes from several providers with different push mechanisms and latencies. Slot generation must combine live free/busy, pending holds and team constraints, then re-check atomically at booking time.", "type": "engineering", "difficulty": "high", "evidence": ["F5"] },
+    { "title": "Time zones and DST at the edges", "detail": "Availability is defined in the host's zone and shown in the invitee's; recurring rules crossing DST boundaries and date overrides are a classic source of off-by-one-hour bugs.", "type": "engineering", "difficulty": "medium", "evidence": [] },
+    { "title": "Integration breadth as a moat", "detail": "Value grows with each CRM, video and payment integration, and each one is an OAuth app with review processes and ongoing maintenance.", "type": "platform", "difficulty": "high", "evidence": ["F6"] }
+  ],
+  "moat": ["Viral loop: every booking exposes invitees to the product", "Breadth of maintained integrations", "Enterprise security reviews already passed"],
+  "platforms": [
+    { "name": "Google Calendar API", "role": "Primary calendar for most users", "risk": "OAuth verification for sensitive scopes, per-user quotas and push channels that expire and must be renewed.", "evidence": [] },
+    { "name": "Microsoft Graph", "role": "Outlook / Microsoft 365 calendars", "risk": "Webhook subscriptions expire within days; tenant admin consent is often required.", "evidence": [] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "Cloudflare in front of CloudFront", "label": "observed", "reason": "Response headers include cf-ray and a CloudFront via header.", "evidence": ["F1"] },
+    { "layer": "Web framework", "choice": "Next.js", "label": "observed", "reason": "Marketing pages load _next assets.", "evidence": ["F2"] },
+    { "layer": "Database", "choice": "PostgreSQL", "label": "inferred", "reason": "Relational bookings, rules and team membership with transactional slot claims.", "evidence": [] },
+    { "layer": "Jobs", "choice": "Queue (e.g. BullMQ / SQS) for sync, reminders and webhooks", "label": "inferred", "reason": "Reminders and provider sync are scheduled background work.", "evidence": [] },
+    { "layer": "Time handling", "choice": "IANA tz database via Temporal / Luxon", "label": "inferred", "reason": "DST-safe slot generation in arbitrary zones.", "evidence": [] },
+    { "layer": "Payments", "choice": "Stripe", "label": "inferred", "reason": "The product advertises ways to get paid at booking time.", "evidence": ["F3"] }
+  ],
+  "alternatives": [
+    { "name": "Cal.com", "url": "https://github.com/calcom/cal.com", "license": "AGPL-3.0 (with commercial enterprise features)", "covers": "Booking pages, Google/Microsoft/CalDAV sync, teams, routing forms, embeds, API and an app store of integrations.", "missing": "Calendly's AI notetaker and its enterprise sales motion.", "selfHostable": true },
+    { "name": "Easy!Appointments", "url": "https://github.com/alextselegidis/easyappointments", "license": "GPL-3.0", "covers": "Appointment booking for service businesses with Google Calendar sync.", "missing": "Team round-robin, embeds polish and most integrations.", "selfHostable": true },
+    { "name": "Rallly", "url": "https://github.com/lukevella/rallly", "license": "AGPL-3.0", "covers": "Group meeting polls to find a common time.", "missing": "Calendar-synced booking links.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Bookings can be pulled through the API; there is no single full-account export documented on the pages we read.", "evidence": ["F5"] },
+    "api": { "status": "yes", "note": "A documented REST API to book meetings and read and write scheduling data, plus an MCP server.", "evidence": ["F5", "F8"] },
+    "planGated": { "status": "unknown", "note": "We did not verify which plans include API and webhook access.", "evidence": [] },
+    "openFormats": { "status": "yes", "note": "Bookings land in your own calendar as standard events and the API returns JSON.", "evidence": [] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "Amazon CloudFront", "category": "CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 90 },
+    { "name": "Google Tag Manager", "category": "Tag manager", "confidence": 100 },
+    { "name": "HubSpot", "category": "Marketing automation", "confidence": 60 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://calendly.com/", "kind": "homepage", "title": "Calendly homepage", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://calendly.com/", "kind": "headers", "title": "Response headers", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://developer.calendly.com/", "kind": "api", "title": "Build with Calendly | Developer Documentation", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "The site is served through Cloudflare with a CloudFront layer behind it.", "quote": "server: cloudflare … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Marketing pages are built with Next.js.", "quote": "/_next/static/", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Calendly offers payments collected during booking.", "quote": "Payments Flexible ways to get paid", "sourceId": "S1", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "The product advertises admin controls and a security page for organisations.", "quote": "Security Mobile app Browser extension Admin controls", "sourceId": "S1", "label": "stated", "topic": "security" },
+    { "id": "F5", "claim": "A public REST API can book meetings and read and write scheduling data.", "quote": "Programmatically book meetings and read and write Scheduling, Contacts, and Notetaker data.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Integrations are a first-class product area.", "quote": "Platform Integrations", "sourceId": "S1", "label": "stated", "topic": "platform" },
+    { "id": "F7", "claim": "Booking pages can be embedded inline, as a popup or as a button.", "quote": "Choose from inline, popup, or button trigger styles, all with just a snippet of HTML.", "sourceId": "S3", "label": "stated", "topic": "feature" },
+    { "id": "F8", "claim": "Calendly ships an MCP server for AI apps.", "quote": "Bring scheduling actions into your AI apps through natural conversation, powered by Calendly MCP.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F9", "claim": "HSTS with preload is enabled.", "quote": "strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S2", "label": "observed", "topic": "security" },
+    { "id": "F10", "claim": "Calendly sells an AI notetaker that produces recaps and action items.", "quote": "Notetaker Meeting recaps and action items", "sourceId": "S1", "label": "stated", "topic": "feature" }
+  ],
+  "gaps": [
+    "Internal sync architecture and push-channel handling are not public; inferred from provider documentation norms.",
+    "Plan restrictions on API and webhook access were not verified.",
+    "No public statement of total bookings or user counts was read for this teardown."
+  ]
+}

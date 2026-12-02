@@ -1,0 +1,105 @@
+{
+  "slug": "slack",
+  "name": "Slack",
+  "domain": "slack.com",
+  "url": "https://slack.com",
+  "category": "Communication",
+  "tagline": "Channel-based workplace messaging platform with threads, huddles, searchable history, workflow automation and an enterprise app ecosystem.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "dont",
+    "headline": "Don't clone Slack; self-host Zulip or Mattermost",
+    "rationale": "A basic WebSocket chat app takes a week; a reliable workplace messaging system with push notifications across five platforms, instant full-text search over millions of messages, enterprise DLP/eDiscovery, Slack Connect federation and 2,600+ app integrations is a massive operational burden. Unless chat is your core differentiator, deploy Mattermost, Zulip or Element instead of building another chat server.",
+    "bestFor": "Companies wanting data sovereignty or lower per-seat costs who can adopt Mattermost or Zulip rather than maintaining bespoke chat infrastructure.",
+    "notFor": "Launching a horizontal workplace chat competitor; Slack's app ecosystem, Slack Connect cross-company channels and enterprise procurement lock-in are formidable."
+  },
+  "dimensions": {
+    "data": { "score": 4, "reason": "Append-heavy message streams, threads, reactions, read cursors, file attachments and retention/legal-hold policies across huge workspaces.", "evidence": ["F2", "F6"] },
+    "integrations": { "score": 4, "reason": "Rich Web API, Events API, Socket Mode, Block Kit UI framework, slash commands and thousands of third-party workplace apps.", "evidence": ["F5"] },
+    "realtime": { "score": 5, "reason": "Sub-second fan-out of messages, typing indicators, presence, unread badges and WebRTC audio/video huddles across desktop and mobile clients.", "evidence": ["F3", "F4"] },
+    "compliance": { "score": 4, "reason": "Enterprise Grid buyers demand SAML/SCIM, eDiscovery, DLP, Enterprise Key Management, custom retention and granular export approvals.", "evidence": ["F6", "F7"] },
+    "domain": { "score": 3, "reason": "Unread state reconciliation, thread vs channel notifications, cross-org federation (Slack Connect) and permissioned search have subtle edge cases.", "evidence": ["F4"] },
+    "frontend": { "score": 3, "reason": "Virtualised message lists, rich composer, emoji/reaction pickers, keyboard switcher, local cache and multi-workspace desktop/mobile shells.", "evidence": [] },
+    "infra": { "score": 4, "reason": "Massive persistent WebSocket edge fleet, MySQL/Vitess sharding, real-time job queues, search clusters and reliable mobile push delivery.", "evidence": ["F2", "F3"] }
+  },
+  "coreScope": "Workspaces with public/private channels, direct messages, threads, emoji reactions, file uploads and real-time WebSocket delivery.",
+  "mvpScope": "Full-text message search, unread/mention badge sync, mobile & desktop push notifications, incoming webhooks, slash commands, OAuth bot API and basic workspace export.",
+  "biggestUncertainty": "Getting reliable cross-device push notifications, unread state synchronisation and reconnection catch-up right without dropped or duplicated messages.",
+  "components": [
+    { "id": "orgs-channels-rbac", "name": "Workspaces, channels & role permissions", "description": "Sign-in, public/private channels, DMs, guest accounts and workspace admin roles.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "message-store", "name": "Message, thread & reaction persistence", "description": "Append-only message schema, threaded replies, edits, tombstones and read-cursor tracking.", "tier": "core", "days": [4, 7], "risk": "medium" },
+    { "id": "realtime-gateway", "name": "WebSocket fan-out & presence gateway", "description": "Stateful connection servers, pub/sub channel routing, typing indicators and reconnect gap recovery.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "chat-ui", "name": "Virtualised chat client & rich composer", "description": "Infinite-scroll message timeline, markdown/mention composer, thread drawer and quick switcher.", "tier": "core", "days": [6, 10], "risk": "medium" },
+    { "id": "files-media", "name": "File uploads, previews & virus scanning", "description": "Object storage uploads, image thumbnails, link unfurling and secure signed downloads.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "search-engine", "name": "Permissioned full-text message & file search", "description": "Incremental indexing with channel/DM ACL filtering, date/user modifiers and snippet highlights.", "tier": "mvp", "days": [5, 9], "risk": "high" },
+    { "id": "notifications-push", "name": "Notification rules & mobile/desktop push", "description": "Per-channel mute/keyword preferences, APNs/FCM delivery and active-device suppression.", "tier": "mvp", "days": [5, 9], "risk": "high" },
+    { "id": "bot-api-webhooks", "name": "Bot API, events webhooks & interactive blocks", "description": "OAuth app installs, event subscriptions, slash commands and interactive message buttons/modals.", "tier": "mvp", "days": [6, 10], "risk": "medium" },
+    { "id": "huddles-webrtc", "name": "Audio/video huddles & screen sharing", "description": "LiveKit/WebRTC SFU rooms tied to channels with lightweight drop-in audio and screen share.", "tier": "parity", "days": [7, 13], "risk": "high" },
+    { "id": "enterprise-compliance", "name": "Enterprise SSO, retention, DLP & cross-org Connect", "description": "SAML/SCIM, legal holds, corporate export APIs and federated external channels.", "tier": "parity", "days": [12, 22], "risk": "high" }
+  ],
+  "foundationDays": [4, 7],
+  "hardProblems": [
+    { "title": "Reliable unread counts and push suppression across devices", "detail": "Users switch constantly between laptop, phone and browser tabs. Reconciling read watermarks, thread subscriptions, Do Not Disturb schedules and push backoff without double-pinging or losing mentions is deceptively hard.", "type": "engineering", "difficulty": "high", "evidence": ["F3"] },
+    { "title": "Fan-out storms in huge channels and enterprise grids", "detail": "Posting to an #announcements channel with 50,000 members triggers massive WebSocket fan-out, push bursts and database write contention on unread cursors.", "type": "scale", "difficulty": "extreme", "evidence": ["F2", "F3"] },
+    { "title": "Integration ecosystem and cross-company Slack Connect lock-in", "detail": "Slack's stickiness is less about chat bubbles and more about CI alerts, incident bots, approval flows and shared channels with customers and vendors.", "type": "network-effects", "difficulty": "extreme", "evidence": ["F5"] }
+  ],
+  "moat": [
+    "Slack Connect cross-company channels that turn internal chat into an inter-company network",
+    "Deep library of 2,600+ workplace app integrations and custom internal bots",
+    "Enterprise compliance certifications (HIPAA, FedRAMP, DLP/eDiscovery) and Salesforce bundling"
+  ],
+  "platforms": [
+    { "name": "Apple APNs & Google FCM", "role": "Mobile push notifications for iOS and Android", "risk": "Strict delivery throttling, background wake limits and OS-level notification grouping constraints.", "evidence": [] },
+    { "name": "AWS", "role": "Primary cloud infrastructure for edge, Vitess/MySQL and search clusters", "risk": "Sustained egress and compute costs for persistent connections and media storage.", "evidence": ["F2", "F3"] }
+  ],
+  "stack": [
+    { "layer": "Web edge / proxy", "choice": "Apache behind custom Slack edge ingress (tinyspeck.com)", "label": "observed", "reason": "Response headers on slack.com show server: Apache and via: 1.1 slack-prod.tinyspeck.com with HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Database", "choice": "MySQL sharded with Vitess", "label": "stated", "reason": "Slack engineering publicly documented migrating its sharded MySQL fleet to Vitess.", "evidence": ["F2"] },
+    { "layer": "Realtime gateway", "choice": "Custom Go / Java edge & channel servers (Flannel)", "label": "stated", "reason": "Slack engineering has documented its Flannel edge cache and real-time message delivery architecture.", "evidence": ["F3"] },
+    { "layer": "Backend services", "choice": "Hack (HHVM) + Go / Java microservices", "label": "stated", "reason": "Slack famously runs core web application logic on Hack/HHVM alongside Go and Java services.", "evidence": ["F8"] },
+    { "layer": "Desktop client", "choice": "Electron + TypeScript / React", "label": "inferred", "reason": "Cross-platform desktop wrapper around the web application with multi-workspace state.", "evidence": [] },
+    { "layer": "Search", "choice": "Apache Solr / custom search cluster", "label": "inferred", "reason": "Low-latency permissioned search across billions of workplace messages and files.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Mattermost", "url": "https://github.com/mattermost/mattermost", "license": "MIT / AGPL / Commercial EE", "covers": "Self-hosted Slack-like channels, threads, webhooks, slash commands, mobile/desktop apps and enterprise compliance.", "missing": "Slack Connect federation, huddles polish and Slack's massive third-party app directory.", "selfHostable": true },
+    { "name": "Zulip", "url": "https://github.com/zulip/zulip", "license": "Apache-2.0", "covers": "Topic-threaded team chat with clean async UX, full self-hosting, rich integrations and permissive license.", "missing": "Familiar Slack UX for teams resistant to mandatory topic threading.", "selfHostable": true },
+    { "name": "Rocket.Chat", "url": "https://github.com/RocketChat/Rocket.Chat", "license": "MIT (with EE features)", "covers": "Channels, threads, federation (Matrix), omnichannel support and self-hosted deployment.", "missing": "Polished low-latency client performance at large workspace scale.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Public channel history exports as JSON on all plans, but private channels and DMs require Business+ approval or Enterprise Grid Discovery APIs.", "evidence": ["F6"] },
+    "api": { "status": "yes", "note": "Extensive public Web API, Events API and Bolt SDKs for reading/writing messages and building workplace apps.", "evidence": ["F5"] },
+    "planGated": { "status": "yes", "note": "Free workspaces hide history beyond 90 days and full workspace exports including DMs/private channels are gated to paid Business+ and Enterprise plans.", "evidence": ["F6", "F7"] },
+    "openFormats": { "status": "partial", "note": "Exports arrive as JSON archives, though attachments require separate authenticated fetches and formatting uses Slack-specific markup and IDs.", "evidence": ["F6"] }
+  },
+  "detectedTech": [
+    { "name": "Apache", "category": "Web server", "confidence": 100 },
+    { "name": "React", "category": "UI library", "confidence": 90 },
+    { "name": "Electron", "category": "Desktop runtime", "confidence": 95 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://slack.com/", "kind": "headers", "title": "Response headers for slack.com", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://slack.engineering/scaling-datastores-at-slack-with-vitess/", "kind": "blog", "title": "Scaling Datastores at Slack with Vitess", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://slack.engineering/flannel-an-application-level-edge-cache-to-make-slack-scale/", "kind": "blog", "title": "Flannel: An Application-Level Edge Cache to Make Slack Scale", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://api.slack.com/", "kind": "api", "title": "Slack API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://slack.com/help/articles/201658943-Export-your-workspace-data", "kind": "docs", "title": "Export your workspace data — Slack Help Center", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S6", "url": "https://slack.com/pricing", "kind": "pricing", "title": "Slack Pricing", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S7", "url": "https://slack.engineering/taking-php-seriously/", "kind": "blog", "title": "Taking PHP Seriously — Slack Engineering", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Slack serves its web frontend through Apache and custom Tinyspeck-named edge ingress proxies with HSTS preload.", "quote": "server: Apache … via: 1.1 slack-prod.tinyspeck.com", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Slack horizontally shards its core MySQL datastores using Vitess.", "sourceId": "S2", "label": "stated", "topic": "scale" },
+    { "id": "F3", "claim": "Slack operates an application-level edge caching layer (Flannel) and WebSocket gateway to accelerate workspace bootstrapping and message fan-out.", "sourceId": "S3", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "Slack combines channel messaging, threads, presence, search and audio/video huddles in one workspace.", "sourceId": "S6", "label": "stated", "topic": "feature" },
+    { "id": "F5", "claim": "Slack offers a comprehensive Web API, Events API, Socket Mode and Block Kit UI framework for integrations.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Standard exports include public channels in JSON, while exporting private channels and direct messages requires Business+ approval or Enterprise Grid Discovery.", "sourceId": "S5", "label": "stated", "topic": "export" },
+    { "id": "F7", "claim": "Slack's Free plan limits searchable message and file history to 90 days; SAML SSO and advanced compliance require paid tiers.", "sourceId": "S6", "label": "stated", "topic": "pricing" },
+    { "id": "F8", "claim": "Slack's core web backend historically runs on Hack/HHVM alongside compiled services in Go and Java.", "sourceId": "S7", "label": "stated", "topic": "stack" }
+  ],
+  "gaps": [
+    "Exact current WebRTC media infrastructure behind Slack Huddles (acquired/Chime-backed) is not fully detailed publicly.",
+    "Internal search cluster engine and indexing latency SLAs are not publicly disclosed."
+  ]
+}

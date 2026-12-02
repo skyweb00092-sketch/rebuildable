@@ -1,0 +1,100 @@
+{
+  "slug": "plausible",
+  "name": "Plausible Analytics",
+  "domain": "plausible.io",
+  "url": "https://plausible.io",
+  "category": "Analytics",
+  "tagline": "Lightweight, cookie-free, open-source web analytics platform focused on GDPR compliance and a clean single-page dashboard.",
+  "researchedAt": "2026-12-02",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork Plausible CE or deploy Umami directly",
+    "rationale": "Plausible is one of the cleanest, most rebuildable SaaS architectures on the web: a <1 KB tracking beacon, a stateless event ingest endpoint that hashes daily rotating salts for cookie-free visitor counting, a ClickHouse OLAP table and a fast single-page dashboard. Because Plausible Community Edition (AGPL-3.0) and Umami (MIT) already exist and run on a single modest VPS, fork or self-host one unless you need a custom domain-specific analytics product.",
+    "bestFor": "Solo builders or product teams wanting privacy-first web analytics they fully own, or learning how to ship a lean ClickHouse SaaS.",
+    "notFor": "Expecting to beat Plausible on privacy brand trust; their indie reputation, EU hosting and years of transparent content marketing are the real moat."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Append-only pageview and custom-event rows stored in ClickHouse alongside a small Postgres database for sites, users and billing.", "evidence": ["F2", "F3"] },
+    "integrations": { "score": 1, "reason": "Optional Google Search Console import and clean Stats/Events REST APIs; essentially standalone with minimal external API fragility.", "evidence": ["F5"] },
+    "realtime": { "score": 2, "reason": "Simple 5-minute rolling current-visitor count queried directly from ClickHouse without complex stateful WebSocket fan-out.", "evidence": ["F3"] },
+    "compliance": { "score": 2, "reason": "Deliberately avoids storing personal data, IP addresses or cookies—reducing GDPR/PECR compliance burden compared to full behavioral analytics.", "evidence": ["F4"] },
+    "domain": { "score": 2, "reason": "Daily rotating salt hashing for cookie-free unique visitors, referrer/UTM attribution, bounce-rate sessionisation, bot filtering and funnel queries.", "evidence": ["F3", "F4"] },
+    "frontend": { "score": 2, "reason": "Clean single-screen time-series chart, top pages/sources/geo breakdown tables, filter pills and date-range picker.", "evidence": ["F2"] },
+    "infra": { "score": 2, "reason": "Elixir/Phoenix ingest and ClickHouse run remarkably lean—handling tens of millions of monthly events on modest bare-metal servers.", "evidence": ["F2", "F3"] }
+  },
+  "coreScope": "A tiny <1 KB JS tracker script, an HTTP event ingest endpoint writing pageviews to ClickHouse with daily-salted visitor hashes, and a fast dashboard showing visitors, pageviews, referrers, pages and countries.",
+  "mvpScope": "Custom events and revenue goals, UTM campaign tracking, session duration and bounce rate calculation, GeoIP lookup, bot/spam filtering, public/shared dashboards, Stats & Events REST API and CSV export.",
+  "biggestUncertainty": "Accurate bot filtering, keeping ClickHouse memory/merge pressure tidy during traffic spikes and getting ad-blocker-resilient first-party proxying right.",
+  "components": [
+    { "id": "tracker-script", "name": "Lightweight <1 KB JS tracking beacon", "description": "Zero-cookie script capturing pageviews, SPA history changes, outbound links and custom events via sendBeacon.", "tier": "core", "days": [1, 2], "risk": "low" },
+    { "id": "ingest-privacy-hash", "name": "Event ingestion & daily-salt visitor hashing", "description": "Stateless HTTP collector stripping raw IPs, computing rotating-salt visitor IDs, parsing User-Agent/GeoIP and batching writes.", "tier": "core", "days": [2, 4], "risk": "medium" },
+    { "id": "clickhouse-schema", "name": "ClickHouse event & session schema", "description": "Partitioned columnar tables and materialised rollups for sub-second date-range and filter queries.", "tier": "core", "days": [2, 4], "risk": "medium" },
+    { "id": "dashboard-ui", "name": "Single-page analytics dashboard", "description": "Time-series graph, top sources/pages/locations/devices panels, cross-filtering pills and live visitor badge.", "tier": "core", "days": [3, 5], "risk": "low" },
+    { "id": "accounts-sites", "name": "Accounts, multi-site teams & shared links", "description": "Auth, team invites, public/password-protected dashboard links and email/Slack traffic digests.", "tier": "mvp", "days": [2, 3], "risk": "low" },
+    { "id": "goals-funnels", "name": "Custom events, conversion goals & funnels", "description": "Declarative pageview/custom-event goals, multi-step funnels and custom property filtering.", "tier": "mvp", "days": [3, 5], "risk": "medium" },
+    { "id": "api-export-import", "name": "Stats/Events REST API, CSV export & GA import", "description": "Scoped API keys for querying metrics, server-side event ingestion, one-click CSV export and Google Analytics importer.", "tier": "mvp", "days": [2, 4], "risk": "low" },
+    { "id": "bot-shield-proxy", "name": "Bot/referrer-spam filtering & proxy guides", "description": "Known-bot suppression, IP/country/page exclusion rules and first-party reverse-proxy script serving.", "tier": "mvp", "days": [2, 3], "risk": "low" },
+    { "id": "gsc-ecommerce", "name": "Search Console integration & revenue attribution", "description": "OAuth import of organic search keywords plus multi-currency revenue tracking on conversion goals.", "tier": "parity", "days": [3, 6], "risk": "medium" },
+    { "id": "scale-billing", "name": "High-volume ClickHouse sharding & usage billing", "description": "Automated event-quota metering, traffic-spike grace periods and multi-node ClickHouse cluster operations.", "tier": "parity", "days": [5, 9], "risk": "medium" }
+  ],
+  "foundationDays": [2, 3],
+  "hardProblems": [
+    { "title": "Accurate sessionisation without cookies", "detail": "Counting unique visitors, session duration and bounce rates cleanly while discarding personal identifiers and rotating hashing salts every 24 hours requires careful SQL/ClickHouse modelling.", "type": "data", "difficulty": "medium", "evidence": ["F4"] },
+    { "title": "Surviving viral traffic spikes on a lean server budget", "detail": "One customer hitting the front page of Hacker News or X can send 50,000 events per second; batch buffering before ClickHouse inserts prevents `Too many parts` meltdowns.", "type": "scale", "difficulty": "medium", "evidence": ["F3"] },
+    { "title": "Filtering AI crawlers and referrer spam accurately", "detail": "Modern headless bots execute JavaScript and mimic residential browsers, inflating pageviews unless heuristics and blocklists are continuously maintained.", "type": "engineering", "difficulty": "medium", "evidence": [] }
+  ],
+  "moat": [
+    "Strong indie, EU-hosted, privacy-first brand credibility and transparent public metrics",
+    "Massive organic SEO authority on 'Google Analytics alternative' queries",
+    "Simple, opinionated UX that avoids GA4's complexity bloat"
+  ],
+  "platforms": [
+    { "name": "BunnyCDN & European bare-metal hosting (Hetzner)", "role": "Global edge script delivery and EU-only data residency", "risk": "Low vendor lock-in; standard Linux/Docker infrastructure is easy to relocate.", "evidence": ["F1", "F4"] },
+    { "name": "MaxMind / DB-IP GeoIP databases", "role": "Country/region/city lookup from transient IP before discarding it", "risk": "Periodic database licensing and update hygiene.", "evidence": [] }
+  ],
+  "stack": [
+    { "layer": "Edge / CDN", "choice": "BunnyCDN", "label": "observed", "reason": "Response headers on plausible.io return server: BunnyCDN-IL1-940.", "evidence": ["F1"] },
+    { "layer": "Backend & ingestion", "choice": "Elixir / Phoenix", "label": "stated", "reason": "Plausible's open-source GitHub repository is built on Elixir and the Phoenix web framework.", "evidence": ["F2"] },
+    { "layer": "Analytics database", "choice": "ClickHouse", "label": "stated", "reason": "Plausible stores all time-series web analytics events in ClickHouse.", "evidence": ["F2", "F3"] },
+    { "layer": "Metadata database", "choice": "PostgreSQL", "label": "stated", "reason": "Users, site settings, goals and subscriptions live in PostgreSQL.", "evidence": ["F2"] },
+    { "layer": "Frontend", "choice": "React / TypeScript + Tailwind CSS", "label": "stated", "reason": "The Plausible dashboard UI in the open-source repo uses React and Tailwind CSS.", "evidence": ["F2"] }
+  ],
+  "alternatives": [
+    { "name": "Plausible Community Edition", "url": "https://github.com/plausible/analytics", "license": "AGPL-3.0", "covers": "The core Plausible product itself—cookie-free tracking, ClickHouse engine, goals, funnels and clean dashboard via Docker.", "missing": "Managed EU hosting, automatic updates and some latest cloud-only enterprise conveniences.", "selfHostable": true },
+    { "name": "Umami", "url": "https://github.com/umami-software/umami", "license": "MIT", "covers": "Lightweight privacy-focused web analytics running on PostgreSQL/MySQL or ClickHouse with a permissive MIT license.", "missing": "Plausible's Elixir ingestion efficiency at extreme multi-tenant scale.", "selfHostable": true },
+    { "name": "Matomo", "url": "https://github.com/matomo-org/matomo", "license": "GPL-3.0", "covers": "Full-featured self-hosted web analytics including heatmaps, session recordings, ecommerce and tag manager.", "missing": "Plausible's <1 KB script footprint and minimalist zero-clutter UI.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "yes", "note": "Full historical stats export as CSV in one click from site settings, and self-hosted users own their ClickHouse database directly.", "evidence": ["F6"] },
+    "api": { "status": "yes", "note": "Clean documented Stats API, Events API and Sites Provisioning API.", "evidence": ["F5"] },
+    "planGated": { "status": "no", "note": "CSV exports and Stats/Events APIs are included across plans, and Community Edition is free to self-host.", "evidence": ["F5", "F6"] },
+    "openFormats": { "status": "yes", "note": "All exports are standard CSV files and all API responses are standard JSON.", "evidence": ["F5", "F6"] }
+  },
+  "detectedTech": [
+    { "name": "BunnyCDN", "category": "CDN", "confidence": 100 },
+    { "name": "Elixir / Phoenix", "category": "Backend framework", "confidence": 100 },
+    { "name": "ClickHouse", "category": "Analytics database", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://plausible.io/", "kind": "headers", "title": "Response headers for plausible.io", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S2", "url": "https://github.com/plausible/analytics", "kind": "repo", "title": "plausible/analytics GitHub repository", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S3", "url": "https://plausible.io/data-policy", "kind": "security", "title": "Plausible Data Policy & Cookie-Free Architecture", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S4", "url": "https://plausible.io/docs/stats-api", "kind": "api", "title": "Plausible Stats & Events API documentation", "fetchedAt": "2026-12-02", "status": "fetched" },
+    { "id": "S5", "url": "https://plausible.io/docs/export-stats", "kind": "docs", "title": "Exporting stats to CSV — Plausible Docs", "fetchedAt": "2026-12-02", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Plausible serves plausible.io through BunnyCDN.", "quote": "server: BunnyCDN-IL1-940", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Plausible Analytics is open-source (AGPL-3.0) and built with Elixir/Phoenix, PostgreSQL, ClickHouse and React.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F3", "claim": "Plausible ingests pageviews and custom events into ClickHouse for fast real-time and historical dashboard aggregations.", "sourceId": "S2", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "Plausible tracks unique visitors without cookies or stored personal data by hashing IP and User-Agent with a daily rotating salt on EU servers.", "sourceId": "S3", "label": "stated", "topic": "security" },
+    { "id": "F5", "claim": "Plausible provides documented REST APIs for querying stats, sending server-side events and managing sites.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Users can export all site analytics data as CSV archives directly from dashboard settings.", "sourceId": "S5", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Exact production ClickHouse cluster node count and monthly hosted event volume were not verified.",
+    "Internal bot-filtering heuristics beyond open-source rules were not audited."
+  ]
+}
