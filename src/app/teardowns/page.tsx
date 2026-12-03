@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { listSummaries } from "@/lib/repo";
+import { listIndexRows } from "@/lib/repo";
 import { DirectoryClient } from "@/components/DirectoryClient";
-import { Kicker } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +11,8 @@ export const metadata: Metadata = {
 
 export default async function TeardownsPage({ searchParams }: { searchParams: Promise<{ sort?: string; q?: string; category?: string }> }) {
   const sp = await searchParams;
-  const items = await listSummaries();
-  const sort = (["popular", "easiest", "hardest", "portable", "name"].includes(sp.sort || "") ? sp.sort : "popular") as
+  const items = await listIndexRows();
+  const sort = (["popular", "easiest", "hardest", "portable", "name"].includes(sp.sort || "") ? sp.sort : "hardest") as
     | "popular"
     | "easiest"
     | "hardest"
@@ -23,8 +22,10 @@ export default async function TeardownsPage({ searchParams }: { searchParams: Pr
   return (
     <section className="section">
       <div className="container">
-        <Kicker accent>Directory</Kicker>
-        <h1 className="h1" style={{ marginTop: 6, marginBottom: 22 }}>All software teardowns ({items.length})</h1>
+        <div className="section-head">
+          <h1 className="h1">All teardowns ({items.length})</h1>
+          <span className="tiny faint">Select any two rows to compare</span>
+        </div>
         <DirectoryClient items={items} initialSort={sort} initialQuery={sp.q || ""} initialCategory={sp.category || "All"} />
       </div>
     </section>

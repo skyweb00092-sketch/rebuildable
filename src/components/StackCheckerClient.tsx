@@ -52,12 +52,12 @@ export function StackCheckerClient() {
           aria-label="Website URL to inspect"
         />
         <button type="submit" className="btn accent" disabled={loading || !url.trim()}>
-          {loading ? <><span className="spinner" /> Inspecting…</> : <>Check stack <span className="arrow">→</span></>}
+          {loading ? <><span className="spinner" /> Inspecting…</> : "Check stack →"}
         </button>
       </form>
 
       <div className="row" style={{ gap: 6 }}>
-        <span className="tiny muted">Examples:</span>
+        <span className="tiny faint">Examples:</span>
         {SAMPLES.map((s) => (
           <button key={s} type="button" className="chip" onClick={() => inspect(s)} disabled={loading}>
             {s}
@@ -65,100 +65,91 @@ export function StackCheckerClient() {
         ))}
       </div>
 
-      {error && (
-        <div className="callout" style={{ borderColor: "var(--d5)", color: "var(--d5)" }}>
-          {error}
-        </div>
-      )}
+      {error && <div className="small" style={{ color: "var(--d5)" }}>{error}</div>}
 
       {report && (
-        <div className="stack fade-in" style={{ "--gap": "18px" } as React.CSSProperties}>
-          <div className="card raised">
-            <div className="row between" style={{ marginBottom: 16 }}>
-              <div>
-                <div className="kicker">Stack &amp; signal report</div>
-                <h2 className="h2" style={{ marginTop: 4 }}>{report.host}</h2>
-                <div className="small muted">{report.title} · HTTP {report.status} {report.cached ? "· cached" : "· live"}</div>
-              </div>
-              <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn ghost sm" onClick={() => inspect(report.host, true)} disabled={loading}>
-                  ↻ Re-check
-                </button>
-                <Link href={`/generate?q=${encodeURIComponent(report.host)}`} className="btn accent sm">
-                  Full AI teardown <span className="arrow">→</span>
-                </Link>
-              </div>
+        <div className="stack" style={{ "--gap": "24px" } as React.CSSProperties}>
+          <div className="row between">
+            <div>
+              <h2 className="h2">{report.host}</h2>
+              <div className="tiny faint">{report.title} · HTTP {report.status} {report.cached ? "· cached" : "· live"}</div>
             </div>
-
-            <div className="grid c3">
-              <div className="card tint" style={{ padding: 14 }}>
-                <div className="kicker">Detected technologies</div>
-                <div className="num" style={{ fontSize: "1.6rem", fontWeight: 650, marginTop: 4 }}>{report.tech.length}</div>
-                <div className="tiny muted">Across headers, HTML, scripts, cookies &amp; DNS</div>
-              </div>
-              <div className="card tint" style={{ padding: 14 }}>
-                <div className="kicker">Surface clone hint</div>
-                <div className={`num d${report.cloneHint.score}`} style={{ fontSize: "1.6rem", fontWeight: 650, marginTop: 4, color: "var(--dcol)" }}>
-                  {report.cloneHint.score}/4 · {report.cloneHint.label}
-                </div>
-                <div className="tiny muted">Capped at 4; backend is not visible externally</div>
-              </div>
-              <div className="card tint" style={{ padding: 14 }}>
-                <div className="kicker">Security headers</div>
-                <div className="num" style={{ fontSize: "1.6rem", fontWeight: 650, marginTop: 4 }}>
-                  Grade {report.security.grade} <span className="small muted">({report.security.score}/100)</span>
-                </div>
-                <div className="tiny muted">security.txt: {report.securityTxt ? "present" : "not found"}</div>
-              </div>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn ghost sm" onClick={() => inspect(report.host, true)} disabled={loading}>
+                Re-check
+              </button>
+              <Link href={`/generate?q=${encodeURIComponent(report.host)}`} className="btn accent sm">
+                Full teardown →
+              </Link>
             </div>
           </div>
 
-          <div className="grid c2">
-            <div className="card">
-              <div className="kicker" style={{ marginBottom: 12 }}>Detected stack ({report.tech.length})</div>
+          <div className="stat-strip">
+            <div className="stat-cell">
+              <div className="tiny faint">Detected technologies</div>
+              <div className="num" style={{ fontSize: "1.6rem", fontWeight: 500, marginTop: 4 }}>{report.tech.length}</div>
+              <div className="tiny faint">Headers, HTML, scripts, cookies &amp; DNS</div>
+            </div>
+            <div className="stat-cell">
+              <div className="tiny faint">Surface clone hint</div>
+              <div className={`num d${report.cloneHint.score}`} style={{ fontSize: "1.6rem", fontWeight: 500, marginTop: 4, color: "var(--dcol)" }}>
+                {report.cloneHint.score}/4
+              </div>
+              <div className="tiny faint">{report.cloneHint.label}</div>
+            </div>
+            <div className="stat-cell">
+              <div className="tiny faint">Security headers</div>
+              <div className="num" style={{ fontSize: "1.6rem", fontWeight: 500, marginTop: 4 }}>
+                {report.security.grade} <span className="small faint">({report.security.score}/100)</span>
+              </div>
+              <div className="tiny faint">security.txt: {report.securityTxt ? "present" : "not found"}</div>
+            </div>
+          </div>
+
+          <div className="grid c2" style={{ "--gap": "28px", alignItems: "start" } as React.CSSProperties}>
+            <div>
+              <div className="tiny faint" style={{ marginBottom: 10 }}>Detected stack ({report.tech.length})</div>
               {report.tech.length === 0 ? (
-                <p className="small muted">No known client or DNS signatures matched on the public homepage.</p>
+                <p className="small faint">No known signatures matched on the public homepage.</p>
               ) : (
-                <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
-                  {report.tech.map((t) => (
-                    <div key={t.name}>
-                      <div className="row between small">
-                        <span><strong style={{ color: "var(--ink)" }}>{t.name}</strong> <span className="muted">· {t.category}</span></span>
-                        <span className="tiny mono muted">{t.confidence}% ({t.evidence})</span>
-                      </div>
-                      <div className="meter" style={{ marginTop: 4 }}>
-                        <span style={{ width: `${t.confidence}%`, background: "var(--teal)" }} />
-                      </div>
-                    </div>
-                  ))}
+                <div className="table-wrap">
+                  <table className="table">
+                    <tbody>
+                      {report.tech.map((t) => (
+                        <tr key={t.name}>
+                          <td>
+                            <strong>{t.name}</strong>
+                            <span className="tiny faint" style={{ display: "block" }}>{t.category}</span>
+                          </td>
+                          <td className="tiny mono faint" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                            {t.confidence}% · {t.evidence}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
 
-            <div className="stack" style={{ "--gap": "16px" } as React.CSSProperties}>
-              <div className="card">
-                <div className="kicker" style={{ marginBottom: 10 }}>Security headers checklist</div>
-                <div className="stack" style={{ "--gap": "6px" } as React.CSSProperties}>
-                  {report.security.checks.map((c) => (
-                    <div key={c.name} className="row between small">
-                      <span><strong style={{ color: "var(--ink)" }}>{c.name}</strong> <span className="tiny muted">— {c.note}</span></span>
-                      <span className={`tag ${c.present ? "observed" : "inferred"}`}>{c.present ? "present" : "missing"}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="card">
-                <div className="kicker" style={{ marginBottom: 10 }}>Clone hint rationale &amp; DNS</div>
-                <ul className="small" style={{ margin: "0 0 12px 18px", padding: 0, color: "var(--ink-2)" }}>
-                  {report.cloneHint.rationale.map((r) => <li key={r}>{r}</li>)}
-                </ul>
-                {(report.dns.ns.length > 0 || report.dns.mx.length > 0) && (
-                  <div className="tiny mono muted">
-                    {report.dns.ns.length > 0 && <div>NS: {report.dns.ns.slice(0, 3).join(", ")}</div>}
-                    {report.dns.mx.length > 0 && <div>MX: {report.dns.mx.slice(0, 3).join(", ")}</div>}
-                  </div>
-                )}
+            <div>
+              <div className="tiny faint" style={{ marginBottom: 10 }}>Security headers</div>
+              <div className="table-wrap">
+                <table className="table">
+                  <tbody>
+                    {report.security.checks.map((c) => (
+                      <tr key={c.name}>
+                        <td>
+                          <strong>{c.name}</strong>
+                          <span className="tiny faint" style={{ display: "block" }}>{c.note}</span>
+                        </td>
+                        <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                          <span className={`tag ${c.present ? "observed" : "inferred"}`}>{c.present ? "present" : "missing"}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>

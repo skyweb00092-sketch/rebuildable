@@ -4,6 +4,7 @@ import { db, nowIso } from "./db";
 import { TeardownSchema, type Teardown, type TeardownSummary } from "./schema";
 import { summarize, overallScore, difficultyIndex, tierDays } from "./scoring";
 import { diffTeardowns, type Change } from "./diff";
+import { toIndexRow, type IndexRow } from "./index-row";
 
 /* ---------------- Teardowns ---------------- */
 
@@ -11,6 +12,12 @@ export const listSummaries = cache(async (): Promise<TeardownSummary[]> => {
   const c = await db();
   const r = await c.execute("SELECT data, views FROM teardowns ORDER BY views DESC");
   return r.rows.map((row) => summarize(JSON.parse(String(row.data)) as Teardown, Number(row.views)));
+});
+
+export const listIndexRows = cache(async (): Promise<IndexRow[]> => {
+  const c = await db();
+  const r = await c.execute("SELECT data, views FROM teardowns ORDER BY views DESC");
+  return r.rows.map((row) => toIndexRow(JSON.parse(String(row.data)) as Teardown, Number(row.views)));
 });
 
 export const getTeardown = cache(async (slug: string): Promise<(Teardown & { views: number }) | null> => {

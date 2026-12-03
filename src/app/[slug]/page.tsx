@@ -21,7 +21,7 @@ import { EstimateCalculator } from "@/components/EstimateCalculator";
 import { RadarChart } from "@/components/RadarChart";
 import { CopyButton, KickoffBox, RefreshButton, WatchButton } from "@/components/TeardownActions";
 import { BuildLogForm } from "@/components/BuildLogForm";
-import { ConfidenceTag, DBar, DScore, EvidenceTag, JsonLd, Kicker, MonoLogo } from "@/components/ui";
+import { DScore, EvidenceTag, JsonLd, MonoLogo } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const score = overallScore(t);
   return {
     title: `Can you rebuild ${t.name}? Difficulty ${score}/5 (${DIFFICULTY_LABELS[score]})`,
-    description: `${t.name} teardown: ${score}/5 rebuild difficulty, ${fmtRange(tierDays(t, "mvp"))} MVP with AI coding agents, architecture blueprint, hard bottlenecks, and open-source alternatives.`,
+    description: `${t.name} teardown: ${score}/5 rebuild difficulty, ${fmtRange(tierDays(t, "mvp"))} MVP with AI coding agents, architecture, bottlenecks, and open-source alternatives.`,
     alternates: { canonical: `/${t.slug}` },
   };
 }
@@ -63,8 +63,10 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
   const badgeUrl = `${SITE.url}/badge/${t.slug}.svg`;
   const badgeMd = `[![${t.name} rebuild difficulty on ${SITE.name}](${badgeUrl})](${SITE.url}/${t.slug})`;
 
-  const peers = allSummaries.filter((s) => s.slug !== t.slug).sort((a, b) => (a.category === t.category ? -1 : 1) - (b.category === t.category ? -1 : 1)).slice(0, 4);
-  const factById = new Map(t.facts.map((f) => [f.id, f]));
+  const peers = allSummaries
+    .filter((s) => s.slug !== t.slug)
+    .sort((a, b) => (a.category === t.category ? -1 : 1) - (b.category === t.category ? -1 : 1))
+    .slice(0, 4);
   const sourceById = new Map(t.sources.map((s) => [s.id, s]));
 
   const jsonLd = {
@@ -82,8 +84,8 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
 
       <article className="section tight">
         <div className="container">
-          {/* Breadcrumbs + Actions */}
-          <div className="row between" style={{ marginBottom: 20 }}>
+          {/* Top navigation bar */}
+          <div className="row between" style={{ marginBottom: 24 }}>
             <nav className="breadcrumbs" aria-label="Breadcrumb">
               <Link href="/">Directory</Link>
               <span>/</span>
@@ -102,402 +104,351 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
             </div>
           </div>
 
-          {/* Hero header */}
-          <div className="card raised" style={{ padding: 28, marginBottom: 28 }}>
-            <div className="row between" style={{ alignItems: "flex-start", gap: 20 }}>
-              <div className="row" style={{ gap: 16, alignItems: "flex-start", flex: "1 1 420px" }}>
-                <MonoLogo name={t.name} size={56} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="row" style={{ gap: 8, marginBottom: 6 }}>
-                    <Kicker accent>Product teardown · v{t.version}</Kicker>
-                    <ConfidenceTag level={t.confidence} />
-                    <span className="tag">{t.mode}</span>
+          {/* Reading-first 2-column handbook layout with sticky outline */}
+          <div className="doc-layout">
+            <aside className="doc-toc" aria-label="On this page">
+              <a href="#verdict">Verdict</a>
+              <a href="#dimensions">7 dimensions</a>
+              <a href="#estimator">Estimator</a>
+              <a href="#bottlenecks">Bottlenecks</a>
+              <a href="#architecture">Architecture</a>
+              <a href="#alternatives">Open source</a>
+              <a href="#portability">Portability</a>
+              <a href="#kickoff">AGENTS.md</a>
+              <a href="#evidence">Evidence ({t.facts.length})</a>
+              <a href="#logs">Build logs ({logs.length})</a>
+            </aside>
+
+            <div className="stack" style={{ "--gap": "44px", minWidth: 0 } as React.CSSProperties}>
+              {/* Header + Summary strip (flush on page, zero nested card boxes) */}
+              <header id="verdict">
+                <div className="row" style={{ gap: 14, alignItems: "center", marginBottom: 12 }}>
+                  <MonoLogo name={t.name} size={44} />
+                  <div>
+                    <h1 className="h1">{t.name}</h1>
+                    <div className="tiny faint" style={{ marginTop: 2 }}>
+                      <a href={t.url} target="_blank" rel="noopener noreferrer" className="link mono">{t.domain} ↗</a>
+                      {" · "}{t.category}
+                      {" · "}v{t.version}
+                      {" · "}{t.sources.length} sources ({groundedPct}% grounded)
+                      {" · "}Researched {fmtDate(t.researchedAt)}
+                    </div>
                   </div>
-                  <h1 className="h1">{t.name}</h1>
-                  <div className="row small muted" style={{ gap: 10, marginTop: 4 }}>
-                    <a href={t.url} target="_blank" rel="noopener noreferrer" className="link mono">{t.domain} ↗</a>
-                    <span>·</span>
-                    <span>{t.sources.length} public sources</span>
-                    <span>·</span>
-                    <span>{groundedPct}% grounded facts</span>
-                    <span>·</span>
-                    <span>Researched {fmtDate(t.researchedAt)}</span>
+                </div>
+
+                <p className="lede" style={{ marginBottom: 22 }}>{t.tagline}</p>
+
+                <div className="stat-strip" style={{ marginBottom: 24 }}>
+                  <div className="stat-cell">
+                    <div className="tiny faint">Difficulty</div>
+                    <div style={{ marginTop: 4 }}><DScore score={score} size="1.7rem" showLabel /></div>
+                    <div className="tiny faint" style={{ marginTop: 2 }}>{t.confidence} confidence</div>
                   </div>
-                  <p className="lede" style={{ marginTop: 12, marginBottom: 0, fontSize: "1.02rem" }}>{t.tagline}</p>
+                  <div className="stat-cell">
+                    <div className="tiny faint">MVP timeline (1 dev + AI)</div>
+                    <div className="num" style={{ fontSize: "1.7rem", fontWeight: 500, marginTop: 4 }}>{fmtRange(mvpDays, "d")}</div>
+                    <div className="tiny faint" style={{ marginTop: 2 }}>Core {fmtRange(coreDays, "d")} · Parity {fmtRange(parityDays, "d")}</div>
+                  </div>
+                  <div className="stat-cell">
+                    <div className="tiny faint">Portability</div>
+                    <div className="num" style={{ fontSize: "1.7rem", fontWeight: 500, marginTop: 4 }}>
+                      {lock !== null ? `${lock}/10` : "n/a"}
+                    </div>
+                    <div className="tiny faint" style={{ marginTop: 2 }}>{lockInLabel(lock)}</div>
+                  </div>
                 </div>
-              </div>
 
-              <div className="card tint" style={{ padding: 18, minWidth: 230 }}>
-                <div className="kicker">Rebuild difficulty</div>
-                <div style={{ marginTop: 6 }}><DScore score={score} size="2.1rem" showLabel /></div>
-                <div style={{ marginTop: 6 }}><DBar score={score} /></div>
-                <div className="tiny muted" style={{ marginTop: 10 }}>
-                  Core: <strong className="num" style={{ color: "var(--ink)" }}>{fmtRange(coreDays)}</strong>
-                  <br />
-                  Full MVP: <strong className="num" style={{ color: "var(--ink)" }}>{fmtRange(mvpDays)}</strong>
-                  <br />
-                  Near-parity: <strong className="num" style={{ color: "var(--ink)" }}>{fmtRange(parityDays)}</strong>
+                {/* Editorial Verdict */}
+                <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
+                  <div className="tiny" style={{ color: "var(--accent)" }}>Verdict · {APPROACH_LABEL[t.verdict.approach]}</div>
+                  <h2 className="h2">{t.verdict.headline}</h2>
+                  <p className="muted" style={{ maxWidth: "66ch" }}>{t.verdict.rationale}</p>
+                  <div className="grid c2" style={{ marginTop: 6, "--gap": "20px" } as React.CSSProperties}>
+                    <div style={{ paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                      <div className="tiny faint" style={{ marginBottom: 4 }}>Best for</div>
+                      <p className="small muted">{t.verdict.bestFor}</p>
+                    </div>
+                    <div style={{ paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                      <div className="tiny faint" style={{ marginBottom: 4 }}>Not for</div>
+                      <p className="small muted">{t.verdict.notFor}</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </header>
 
-            {/* Featured-snippet summary + Verdict */}
-            <div style={{ marginTop: 22, paddingTop: 20, borderTop: "1px solid var(--rule)" }} className="grid c2">
-              <div>
-                <div className="kicker accent">Verdict · {APPROACH_LABEL[t.verdict.approach]}</div>
-                <h2 className="h2" style={{ marginTop: 4 }}>{t.verdict.headline}</h2>
-                <p className="small" style={{ color: "var(--ink-2)", marginTop: 8 }}>{t.verdict.rationale}</p>
-              </div>
-              <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
-                <div className="callout">
-                  <div className="kicker">Best for</div>
-                  <div className="small" style={{ marginTop: 4, color: "var(--ink)" }}>{t.verdict.bestFor}</div>
+              {/* 7 Dimensions + Radar */}
+              <section id="dimensions">
+                <div className="section-head">
+                  <h2 className="h2">Difficulty across 7 dimensions</h2>
+                  <span className="tiny mono faint">{scoreExplanation(t)}</span>
                 </div>
-                <div className="callout">
-                  <div className="kicker">Not for</div>
-                  <div className="small" style={{ marginTop: 4, color: "var(--ink)" }}>{t.verdict.notFor}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 1. Seven dimensions + Radar */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>01 · Complexity breakdown</Kicker>
-                <h2 className="h2">Difficulty across 7 engineering dimensions</h2>
-              </div>
-              <span className="tiny mono muted">{scoreExplanation(t)}</span>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(260px, 0.9fr)", gap: 20, alignItems: "center" }} className="dim-grid">
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Dimension</th>
-                      <th>Score</th>
-                      <th>Why</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DIMENSIONS.map((d) => {
-                      const val = t.dimensions[d.key];
-                      return (
-                        <tr key={d.key}>
-                          <td><strong>{d.label}</strong></td>
-                          <td style={{ whiteSpace: "nowrap" }}>
-                            <DScore score={val.score} />
-                          </td>
-                          <td>
-                            {val.reason}{" "}
-                            {val.evidence.map((id) => (
-                              <a key={id} href={`#fact-${id}`} className="tag observed" style={{ marginLeft: 4 }}>{id}</a>
-                            ))}
-                          </td>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(240px, 0.85fr)", gap: 28, alignItems: "center" }} className="dim-grid">
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Dimension</th>
+                          <th>Score</th>
+                          <th>Rationale</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="card" style={{ display: "grid", placeItems: "center", padding: 20 }}>
-                <RadarChart series={[{ name: t.name, dimensions: t.dimensions, color: "var(--accent)" }]} size={300} />
-              </div>
-            </div>
-          </section>
-
-          {/* 2. Interactive Estimate Calculator */}
-          <section id="calculator" style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>02 · Time &amp; budget</Kicker>
-                <h2 className="h2">Interactive build estimator</h2>
-              </div>
-              <span className="small muted">Biggest uncertainty: {t.biggestUncertainty}</span>
-            </div>
-            <EstimateCalculator teardown={t} calibrationRatio={cal.ratio} calibrationCount={cal.n} />
-          </section>
-
-          {/* 3. Hard problems & Non-software moat */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>03 · Bottlenecks</Kicker>
-                <h2 className="h2">What is actually hard</h2>
-              </div>
-            </div>
-            <div className="grid c3">
-              {t.hardProblems.map((h, i) => (
-                <div key={h.title} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div className="row between">
-                    <span className="kicker accent">0{i + 1} · {h.type}</span>
-                    <span className={`tag ${h.difficulty === "extreme" || h.difficulty === "high" ? "accent" : ""}`}>{h.difficulty}</span>
+                      </thead>
+                      <tbody>
+                        {DIMENSIONS.map((d) => {
+                          const val = t.dimensions[d.key];
+                          return (
+                            <tr key={d.key}>
+                              <td style={{ whiteSpace: "nowrap" }}><strong>{d.label}</strong></td>
+                              <td style={{ whiteSpace: "nowrap" }}><DScore score={val.score} /></td>
+                              <td>
+                                {val.reason}
+                                {val.evidence.map((id) => (
+                                  <a key={id} href={`#fact-${id}`} className="cite">[{id}]</a>
+                                ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                  <h3 className="h3">{h.title}</h3>
-                  <p className="small muted" style={{ margin: 0 }}>{h.detail}</p>
-                  {h.evidence.length > 0 && (
-                    <div className="row" style={{ gap: 5, marginTop: "auto" }}>
-                      {h.evidence.map((id) => <a key={id} href={`#fact-${id}`} className="tag observed">{id}</a>)}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {t.moat.length > 0 && (
-              <div className="callout" style={{ marginTop: 16 }}>
-                <div className="kicker" style={{ marginBottom: 6 }}>What software alone cannot reproduce</div>
-                <ul className="small" style={{ margin: "0 0 0 18px", padding: 0 }}>
-                  {t.moat.map((m) => <li key={m}>{m}</li>)}
-                </ul>
-              </div>
-            )}
-          </section>
-
-          {/* 4. Interactive Architecture Blueprint */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>04 · Architecture</Kicker>
-                <h2 className="h2">Suggested stack &amp; blueprint</h2>
-              </div>
-            </div>
-            <ArchitectureGraph teardown={t} />
-          </section>
-
-          {/* 5. Open-source alternatives */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>05 · Prior art</Kicker>
-                <h2 className="h2">Open-source alternatives to evaluate first</h2>
-              </div>
-              <Link href={`/alternatives/${t.slug}`} className="small link">Dedicated alternatives page →</Link>
-            </div>
-            {t.alternatives.length === 0 ? (
-              <div className="card small muted">No direct open-source alternative cataloged yet for {t.name}.</div>
-            ) : (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Project</th>
-                      <th>License</th>
-                      <th>What it covers</th>
-                      <th>What is missing</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.alternatives.map((a) => (
-                      <tr key={a.name}>
-                        <td>
-                          <a href={a.url} target="_blank" rel="noopener noreferrer" className="link">
-                            <strong>{a.name} ↗</strong>
-                          </a>
-                          {a.selfHostable && <div className="tiny muted">Self-hostable</div>}
-                        </td>
-                        <td className="mono tiny">{a.license}</td>
-                        <td>{a.covers}</td>
-                        <td>{a.missing}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          {/* 6. Lock-in & data portability */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>06 · Portability</Kicker>
-                <h2 className="h2">Lock-in &amp; data export</h2>
-              </div>
-              <span className="tag accent">
-                {lock !== null ? `${lock}/10 · ${lockInLabel(lock)}` : lockInLabel(null)}
-              </span>
-            </div>
-            <div className="grid c2">
-              {lockRows.map((row) => (
-                <div key={row.label} className="card">
-                  <div className="row between" style={{ marginBottom: 6 }}>
-                    <strong style={{ color: "var(--ink)" }}>{row.label}</strong>
-                    <span className="mono small">{row.points}/{row.max} · {row.status}</span>
+                  <div style={{ display: "grid", placeItems: "center" }}>
+                    <RadarChart series={[{ name: t.name, dimensions: t.dimensions, color: "var(--accent)" }]} size={270} />
                   </div>
-                  <p className="small muted" style={{ margin: 0 }}>{row.note}</p>
-                  {row.evidence.length > 0 && (
-                    <div className="row" style={{ gap: 5, marginTop: 8 }}>
-                      {row.evidence.map((id) => <a key={id} href={`#fact-${id}`} className="tag observed">{id}</a>)}
-                    </div>
-                  )}
                 </div>
-              ))}
-            </div>
-          </section>
+              </section>
 
-          {/* 7. Kickoff prompt + AGENTS.md */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>07 · Start building</Kicker>
-                <h2 className="h2">Kickoff prompt &amp; AGENTS.md</h2>
-              </div>
-              <span className="small muted">Ready for Claude Code, Cursor, or Antigravity</span>
-            </div>
-            <KickoffBox slug={t.slug} prompt={prompt} agentsMd={agentsMd} />
-          </section>
+              {/* Interactive Estimator */}
+              <section id="estimator">
+                <div className="section-head">
+                  <h2 className="h2">Estimate your build</h2>
+                  <span className="tiny faint">Uncertainty: {t.biggestUncertainty}</span>
+                </div>
+                <EstimateCalculator teardown={t} calibrationRatio={cal.ratio} calibrationCount={cal.n} />
+              </section>
 
-          {/* 8. Evidence & Sources */}
-          <section id="evidence" style={{ marginBottom: 42 }}>
-            <div className="section-head">
-              <div>
-                <Kicker>08 · Grounding</Kicker>
-                <h2 className="h2">Sources &amp; evidence facts ({t.facts.length})</h2>
-              </div>
-              <span className="tiny muted">Public pages only · no logins · respects robots.txt</span>
-            </div>
-
-            <div className="grid c2" style={{ alignItems: "start" }}>
-              <div className="card">
-                <div className="kicker" style={{ marginBottom: 10 }}>Fetched sources ({t.sources.length})</div>
-                <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
-                  {t.sources.map((s) => (
-                    <div key={s.id} className="row between small" style={{ gap: 8 }}>
-                      <div style={{ minWidth: 0 }}>
-                        <span className="tag mono" style={{ marginRight: 6 }}>{s.id}</span>
-                        <span className="tag" style={{ marginRight: 6 }}>{s.kind}</span>
-                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">
-                          {s.title || s.url}
-                        </a>
+              {/* Hard problems */}
+              <section id="bottlenecks">
+                <div className="section-head">
+                  <h2 className="h2">What is actually hard</h2>
+                </div>
+                <div style={{ borderTop: "1px solid var(--line)" }}>
+                  {t.hardProblems.map((h) => (
+                    <div key={h.title} style={{ padding: "16px 0", borderBottom: "1px solid var(--line)" }}>
+                      <div className="row between" style={{ marginBottom: 6 }}>
+                        <h3 className="h3">{h.title}</h3>
+                        <span className="tiny mono faint">
+                          {h.type} · <span style={{ color: h.difficulty === "extreme" || h.difficulty === "high" ? "var(--accent)" : undefined }}>{h.difficulty}</span>
+                        </span>
                       </div>
-                      <span className="tiny mono muted">{s.fetchedAt}</span>
+                      <p className="small muted" style={{ maxWidth: "68ch" }}>
+                        {h.detail}
+                        {h.evidence.map((id) => (
+                          <a key={id} href={`#fact-${id}`} className="cite">[{id}]</a>
+                        ))}
+                      </p>
                     </div>
                   ))}
                 </div>
 
-                {t.gaps.length > 0 && (
-                  <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--rule)" }}>
-                    <div className="kicker" style={{ marginBottom: 6 }}>What we could not verify</div>
+                {t.moat.length > 0 && (
+                  <div style={{ marginTop: 16 }}>
+                    <div className="tiny faint" style={{ marginBottom: 6 }}>What software alone cannot reproduce</div>
                     <ul className="small muted" style={{ margin: "0 0 0 18px", padding: 0 }}>
-                      {t.gaps.map((g) => <li key={g}>{g}</li>)}
+                      {t.moat.map((m) => <li key={m} style={{ marginBottom: 4 }}>{m}</li>)}
                     </ul>
                   </div>
                 )}
-              </div>
+              </section>
 
-              <div className="card">
-                <div className="kicker" style={{ marginBottom: 10 }}>Evidence log</div>
-                <div className="stack" style={{ "--gap": "10px", maxHeight: 420, overflowY: "auto" } as React.CSSProperties}>
-                  {t.facts.map((f) => {
-                    const src = f.sourceId ? sourceById.get(f.sourceId) : undefined;
-                    return (
-                      <div key={f.id} id={`fact-${f.id}`} style={{ paddingBottom: 10, borderBottom: "1px solid var(--rule)" }}>
-                        <div className="row between" style={{ gap: 6, marginBottom: 4 }}>
-                          <div className="row" style={{ gap: 6 }}>
-                            <span className="mono tiny" style={{ fontWeight: 600 }}>{f.id}</span>
-                            <EvidenceTag label={f.label} />
-                            <span className="tag">{f.topic}</span>
-                          </div>
-                          {src && (
-                            <a href={src.url} target="_blank" rel="noopener noreferrer" className="tiny link mono">
-                              [{src.id}] ↗
-                            </a>
-                          )}
-                        </div>
-                        <div className="small" style={{ color: "var(--ink)" }}>{f.claim}</div>
-                        {f.quote && (
-                          <div className="tiny muted" style={{ marginTop: 4, fontStyle: "italic" }}>“{f.quote}”</div>
-                        )}
-                      </div>
-                    );
-                  })}
+              {/* Architecture */}
+              <section id="architecture">
+                <div className="section-head">
+                  <h2 className="h2">Architecture &amp; stack signals</h2>
+                  <span className="tiny faint">Select a layer to inspect evidence</span>
                 </div>
-              </div>
-            </div>
-          </section>
+                <ArchitectureGraph teardown={t} />
+              </section>
 
-          {/* 9. Community build logs + Version history + Badge */}
-          <section style={{ marginBottom: 42 }}>
-            <div className="grid c2" style={{ alignItems: "start" }}>
-              <div className="stack" style={{ "--gap": "16px" } as React.CSSProperties}>
-                <div>
-                  <Kicker>09 · Reality check</Kicker>
-                  <h2 className="h2" style={{ marginTop: 4 }}>Community build logs ({logs.length})</h2>
-                  <p className="small muted" style={{ marginTop: 4 }}>{cal.label}</p>
+              {/* Open-source alternatives */}
+              <section id="alternatives">
+                <div className="section-head">
+                  <h2 className="h2">Open-source alternatives</h2>
+                  <Link href={`/alternatives/${t.slug}`} className="tiny link">Standalone page →</Link>
                 </div>
+                {t.alternatives.length === 0 ? (
+                  <p className="small faint">No direct open-source alternative cataloged yet.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Project</th>
+                          <th>License</th>
+                          <th>Covers</th>
+                          <th>Missing</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {t.alternatives.map((a) => (
+                          <tr key={a.name}>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <a href={a.url} target="_blank" rel="noopener noreferrer" className="link"><strong>{a.name} ↗</strong></a>
+                              {a.selfHostable && <div className="tiny faint">Self-hostable</div>}
+                            </td>
+                            <td className="mono tiny">{a.license}</td>
+                            <td>{a.covers}</td>
+                            <td>{a.missing}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              {/* Portability */}
+              <section id="portability">
+                <div className="section-head">
+                  <h2 className="h2">Lock-in &amp; data portability</h2>
+                  <span className="num small">{lock !== null ? `${lock}/10 · ${lockInLabel(lock)}` : lockInLabel(null)}</span>
+                </div>
+                <div className="table-wrap">
+                  <table className="table">
+                    <tbody>
+                      {lockRows.map((row) => (
+                        <tr key={row.label}>
+                          <td style={{ width: 160 }}><strong>{row.label}</strong></td>
+                          <td className="mono tiny" style={{ width: 110 }}>{row.points}/{row.max} · {row.status}</td>
+                          <td>
+                            {row.note}
+                            {row.evidence.map((id) => <a key={id} href={`#fact-${id}`} className="cite">[{id}]</a>)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Kickoff & AGENTS.md */}
+              <section id="kickoff">
+                <div className="section-head">
+                  <h2 className="h2">Starter prompt &amp; AGENTS.md</h2>
+                  <span className="tiny faint">Claude Code · Cursor · Antigravity</span>
+                </div>
+                <KickoffBox slug={t.slug} prompt={prompt} agentsMd={agentsMd} />
+              </section>
+
+              {/* Evidence & Sources */}
+              <section id="evidence">
+                <div className="section-head">
+                  <h2 className="h2">Sources &amp; evidence ({t.facts.length})</h2>
+                  <span className="tiny faint">Public pages only · respects robots.txt</span>
+                </div>
+
+                <div className="stack" style={{ "--gap": "24px" } as React.CSSProperties}>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Fact</th>
+                          <th>Type</th>
+                          <th>Claim &amp; verbatim quote</th>
+                          <th>Source</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {t.facts.map((f) => {
+                          const src = f.sourceId ? sourceById.get(f.sourceId) : undefined;
+                          return (
+                            <tr key={f.id} id={`fact-${f.id}`}>
+                              <td className="mono tiny" style={{ whiteSpace: "nowrap" }}>{f.id}</td>
+                              <td style={{ whiteSpace: "nowrap" }}><EvidenceTag label={f.label} /></td>
+                              <td>
+                                <span style={{ color: "var(--ink)" }}>{f.claim}</span>
+                                {f.quote && <div className="tiny faint" style={{ marginTop: 3 }}>“{f.quote}”</div>}
+                              </td>
+                              <td className="mono tiny" style={{ whiteSpace: "nowrap" }}>
+                                {src ? <a href={src.url} target="_blank" rel="noopener noreferrer" className="link">{src.id} ↗</a> : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {t.gaps.length > 0 && (
+                    <div>
+                      <div className="tiny faint" style={{ marginBottom: 6 }}>What we could not verify</div>
+                      <ul className="small faint" style={{ margin: "0 0 0 18px", padding: 0 }}>
+                        {t.gaps.map((g) => <li key={g}>{g}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Community build logs + Badge + Versions */}
+              <section id="logs">
+                <div className="section-head">
+                  <h2 className="h2">Community build logs ({logs.length})</h2>
+                  <span className="tiny faint">{cal.label}</span>
+                </div>
+
                 {logs.length > 0 && (
-                  <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
+                  <div style={{ borderTop: "1px solid var(--line)", marginBottom: 20 }}>
                     {logs.map((l) => (
-                      <div key={l.id} className="card">
+                      <div key={l.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--line)" }}>
                         <div className="row between">
                           <strong>{l.author}</strong>
-                          <span className="tag accent">{l.daysActual}d × {l.teamSize} dev ({l.tier})</span>
+                          <span className="mono tiny">{l.daysActual}d × {l.teamSize} dev ({l.tier})</span>
                         </div>
-                        {l.stack && <div className="tiny mono muted" style={{ marginTop: 4 }}>{l.stack}</div>}
-                        {l.notes && <p className="small muted" style={{ margin: "8px 0 0" }}>{l.notes}</p>}
-                        {l.link && <a href={l.link} target="_blank" rel="noopener noreferrer" className="tiny link" style={{ display: "inline-block", marginTop: 6 }}>{l.link} ↗</a>}
+                        {l.stack && <div className="tiny mono faint" style={{ marginTop: 2 }}>{l.stack}</div>}
+                        {l.notes && <p className="small muted" style={{ marginTop: 6 }}>{l.notes}</p>}
                       </div>
                     ))}
                   </div>
                 )}
+
                 <BuildLogForm products={[{ slug: t.slug, name: t.name }]} defaultSlug={t.slug} />
-              </div>
 
-              <div className="stack" style={{ "--gap": "16px" } as React.CSSProperties}>
-                <div className="card">
-                  <div className="kicker">Embed difficulty badge</div>
-                  <div style={{ margin: "12px 0" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/badge/${t.slug}.svg`} alt={`${t.name} difficulty badge`} height={22} />
-                  </div>
-                  <pre className="codeblock" style={{ fontSize: "0.75rem", padding: 12 }}>{badgeMd}</pre>
-                  <div className="row between" style={{ marginTop: 10 }}>
-                    <Link href="/badge" className="tiny link">All badge options →</Link>
-                    <CopyButton text={badgeMd} label="Copy Markdown" />
-                  </div>
-                </div>
-
-                <div className="card">
-                  <div className="row between" style={{ marginBottom: 10 }}>
-                    <div className="kicker">Version &amp; change history ({versions.length})</div>
-                    <Link href="/changes" className="tiny link">Global changelog →</Link>
-                  </div>
+                {/* Compact footer utilities: Badge, Compare peers, Version history */}
+                <div className="grid c2" style={{ marginTop: 28, paddingTop: 24, borderTop: "1px solid var(--line)" }}>
                   <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
-                    {versions.map((v) => (
-                      <div key={v.version} style={{ paddingBottom: 10, borderBottom: "1px solid var(--rule)" }}>
-                        <div className="row between small">
-                          <strong>v{v.version} · {v.reason || "Update"}</strong>
-                          <span className="tiny mono muted">{fmtDate(v.createdAt)}</span>
-                        </div>
-                        {v.changes.length > 0 && (
-                          <ul className="tiny muted" style={{ margin: "6px 0 0 16px", padding: 0 }}>
-                            {v.changes.map((c, idx) => <li key={idx}>{c.text}</li>)}
-                          </ul>
-                        )}
+                    <div className="tiny faint">Embed SVG badge</div>
+                    <div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/badge/${t.slug}.svg`} alt={`${t.name} difficulty badge`} height={22} />
+                    </div>
+                    <div className="row" style={{ gap: 8 }}>
+                      <CopyButton text={badgeMd} label="Copy Markdown" />
+                      <Link href="/badge" className="tiny link">All badges →</Link>
+                    </div>
+                  </div>
+
+                  <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
+                    <div className="tiny faint">Version history ({versions.length})</div>
+                    {versions.slice(0, 3).map((v) => (
+                      <div key={v.version} className="row between small">
+                        <span>v{v.version} · {v.reason || "Update"}</span>
+                        <span className="tiny mono faint">{fmtDate(v.createdAt)}</span>
                       </div>
                     ))}
+                    <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                      {peers.slice(0, 3).map((p) => (
+                        <Link key={p.slug} href={`/compare/${t.slug}-vs-${p.slug}`} className="chip">
+                          vs {p.name}
+                        </Link>
+                      ))}
+                    </div>
                   </div>
                 </div>
-
-                <div className="card">
-                  <div className="kicker" style={{ marginBottom: 10 }}>Compare {t.name} with</div>
-                  <div className="row" style={{ gap: 6 }}>
-                    {peers.map((p) => (
-                      <Link key={p.slug} href={`/compare/${t.slug}-vs-${p.slug}`} className="chip">
-                        vs {p.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              </section>
             </div>
-          </section>
+          </div>
         </div>
       </article>
-      <span className="sr-only">{factById.size} cited facts</span>
     </>
   );
 }

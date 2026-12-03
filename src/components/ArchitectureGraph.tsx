@@ -4,75 +4,65 @@ import { useState } from "react";
 import type { Teardown } from "@/lib/schema";
 import { EvidenceTag } from "./ui";
 
+/**
+ * Clean hairline stack inspector — zero nested boxes, clear active selection,
+ * direct evidence jump links, and external platform dependencies alongside.
+ */
 export function ArchitectureGraph({ teardown }: { teardown: Teardown }) {
   const [active, setActive] = useState<number>(0);
   const rows = teardown.stack;
+  const current = rows[active];
 
   return (
-    <div className="card" style={{ padding: 20 }}>
-      <div className="row between" style={{ marginBottom: 14 }}>
-        <div>
-          <div className="kicker">Interactive blueprint</div>
-          <div className="small muted">Click any layer to inspect rationale and evidence labels.</div>
-        </div>
-        {teardown.platforms.length > 0 && (
-          <span className="tag">{teardown.platforms.length} external platform{teardown.platforms.length > 1 ? "s" : ""}</span>
-        )}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 1fr)", gap: 16 }} className="arch-grid">
-        <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
+    <div style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.25fr) minmax(0, 1fr)" }} className="arch-split">
+        <div style={{ borderRight: "1px solid var(--line)" }} className="arch-list">
           {rows.map((row, idx) => {
-            const selected = idx === active;
+            const on = idx === active;
             return (
-              <div key={`${row.layer}-${idx}`} style={{ display: "flex", flexDirection: "column", alignItems: "stretch" }}>
-                <button
-                  type="button"
-                  onClick={() => setActive(idx)}
-                  style={{
-                    textAlign: "left",
-                    cursor: "pointer",
-                    padding: "11px 14px",
-                    borderRadius: 10,
-                    background: selected ? "var(--paper-2)" : "var(--card)",
-                    border: selected ? "1.5px solid var(--accent)" : "1px solid var(--rule)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 12,
-                    transition: "border-color .15s, background .15s",
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div className="tiny mono muted" style={{ textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                      {String(idx + 1).padStart(2, "0")} · {row.layer}
-                    </div>
-                    <div style={{ fontWeight: 600, color: "var(--ink)", marginTop: 2 }}>{row.choice}</div>
-                  </div>
-                  <EvidenceTag label={row.label} />
-                </button>
-                {idx < rows.length - 1 && (
-                  <div aria-hidden style={{ height: 10, borderLeft: "1.5px dashed var(--rule-strong)", marginLeft: 22 }} />
-                )}
-              </div>
+              <button
+                key={`${row.layer}-${idx}`}
+                type="button"
+                onClick={() => setActive(idx)}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  padding: "13px 16px 13px 12px",
+                  border: 0,
+                  borderBottom: idx < rows.length - 1 ? "1px solid var(--line)" : 0,
+                  background: on ? "var(--surface-subtle)" : "transparent",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  transition: "background 0.12s var(--ease)",
+                }}
+              >
+                <span style={{ minWidth: 0 }}>
+                  <span className="tiny faint" style={{ display: "block" }}>{row.layer}</span>
+                  <span style={{ fontWeight: 500, color: "var(--ink)" }}>{row.choice}</span>
+                </span>
+                <EvidenceTag label={row.label} />
+              </button>
             );
           })}
         </div>
 
-        <div className="card tint" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          {rows[active] && (
+        <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
+          {current && (
             <>
               <div className="row between">
-                <span className="kicker accent">{rows[active].layer}</span>
-                <EvidenceTag label={rows[active].label} />
+                <span className="tiny faint">{current.layer}</span>
+                <EvidenceTag label={current.label} />
               </div>
-              <div className="h3">{rows[active].choice}</div>
-              <p className="small" style={{ color: "var(--ink-2)", margin: 0 }}>{rows[active].reason}</p>
-              {rows[active].evidence.length > 0 && (
-                <div className="row" style={{ gap: 6 }}>
-                  <span className="tiny muted">Evidence:</span>
-                  {rows[active].evidence.map((id) => (
-                    <a key={id} href={`#fact-${id}`} className="tag observed">{id}</a>
+              <div className="h3">{current.choice}</div>
+              <p className="small muted" style={{ margin: 0 }}>{current.reason}</p>
+              {current.evidence.length > 0 && (
+                <div className="tiny faint">
+                  Sources:{" "}
+                  {current.evidence.map((id) => (
+                    <a key={id} href={`#fact-${id}`} className="cite">[{id}]</a>
                   ))}
                 </div>
               )}
@@ -80,14 +70,12 @@ export function ArchitectureGraph({ teardown }: { teardown: Teardown }) {
           )}
 
           {teardown.platforms.length > 0 && (
-            <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid var(--rule)" }}>
-              <div className="kicker" style={{ marginBottom: 8 }}>External platform dependencies</div>
+            <div style={{ marginTop: "auto", paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+              <div className="tiny faint" style={{ marginBottom: 8 }}>External platform dependencies</div>
               <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
                 {teardown.platforms.map((p) => (
-                  <div key={p.name} className="small">
-                    <strong style={{ color: "var(--ink)" }}>{p.name}</strong>
-                    <span className="muted"> — {p.role}. </span>
-                    <span className="muted">{p.risk}</span>
+                  <div key={p.name} className="small muted">
+                    <strong>{p.name}</strong> — {p.role}. {p.risk}
                   </div>
                 ))}
               </div>
@@ -97,8 +85,9 @@ export function ArchitectureGraph({ teardown }: { teardown: Teardown }) {
       </div>
 
       <style jsx>{`
-        @media (max-width: 780px) {
-          .arch-grid { grid-template-columns: 1fr !important; }
+        @media (max-width: 760px) {
+          .arch-split { grid-template-columns: 1fr !important; }
+          .arch-list { border-right: 0 !important; border-bottom: 1px solid var(--line); }
         }
       `}</style>
     </div>

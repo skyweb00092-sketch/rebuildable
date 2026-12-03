@@ -6,13 +6,13 @@ import Link from "next/link";
 type JobEvent = { id: number; ts: string; stage: string; message: string; data: Record<string, unknown> | null };
 
 const STAGE_LABEL: Record<string, string> = {
-  resolve: "01 · Resolve",
-  robots: "02 · robots.txt & DNS",
-  fetch: "03 · Public crawl",
-  stack: "04 · Stack detection",
-  analyze: "05 · Architecture synthesis",
-  ground: "06 · Citation verification",
-  save: "07 · Save & diff",
+  resolve: "Resolve",
+  robots: "robots.txt & DNS",
+  fetch: "Public crawl",
+  stack: "Stack signals",
+  analyze: "Synthesis",
+  ground: "Citation check",
+  save: "Save & diff",
   done: "Complete",
   error: "Stopped",
 };
@@ -53,9 +53,7 @@ export function LiveGenerator({ initialQuery = "", initialJob = "", provider }: 
       }
       es.close();
     });
-    es.onerror = () => {
-      es.close();
-    };
+    es.onerror = () => es.close();
     return () => es.close();
   }, [jobId]);
 
@@ -83,7 +81,7 @@ export function LiveGenerator({ initialQuery = "", initialJob = "", provider }: 
   };
 
   return (
-    <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
+    <div className="stack" style={{ "--gap": "18px" } as React.CSSProperties}>
       <form
         className="searchbar"
         onSubmit={(e) => {
@@ -93,76 +91,65 @@ export function LiveGenerator({ initialQuery = "", initialJob = "", provider }: 
       >
         <input
           type="text"
-          placeholder="Enter any product URL or domain (e.g. resend.com, linear.app, raycast.com)"
+          placeholder="Enter a public URL or domain (e.g. resend.com, cal.com, raycast.com)"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={status === "running"}
           aria-label="Product URL or domain"
         />
         <button type="submit" className="btn accent" disabled={status === "running" || !input.trim()}>
-          {status === "running" ? <><span className="spinner" /> Researching…</> : <>Generate live <span className="arrow">→</span></>}
+          {status === "running" ? <><span className="spinner" /> Researching…</> : "Analyze live →"}
         </button>
       </form>
 
       <div className="row between">
         <div className="row" style={{ gap: 6 }}>
-          <span className="tiny muted">Try:</span>
+          <span className="tiny faint">Examples:</span>
           {EXAMPLES.map((ex) => (
             <button key={ex} type="button" className="chip" onClick={() => start(ex)} disabled={status === "running"}>
               {ex}
             </button>
           ))}
         </div>
-        <span className="tag">
-          Engine: {provider === "heuristic" ? "Public-signal heuristic (add LLM key for deep AI)" : `${provider} (Vercel AI SDK)`}
+        <span className="tiny mono faint">
+          Engine: {provider === "heuristic" ? "public-signal heuristic" : provider}
         </span>
       </div>
 
       {status !== "idle" && (
-        <div className="card raised">
-          <div className="row between" style={{ marginBottom: 16 }}>
+        <div style={{ borderTop: "1px solid var(--line-strong)", borderBottom: "1px solid var(--line)", padding: "18px 0" }}>
+          <div className="row between" style={{ marginBottom: 14 }}>
             <div className="row" style={{ gap: 10 }}>
-              {status === "running" && <span className="pulse-dot" />}
-              <strong style={{ color: "var(--ink)" }}>
-                {status === "running" ? `Researching ${input}…` : status === "done" ? `Teardown ready: /${resultSlug}` : "Generation stopped"}
+              {status === "running" && <span className="spinner" />}
+              <strong>
+                {status === "running" ? `Researching ${input}…` : status === "done" ? `Ready: /${resultSlug}` : "Stopped"}
               </strong>
               {mode && <span className="tag">{mode}</span>}
             </div>
             {resultSlug && status === "done" && (
               <Link href={`/${resultSlug}`} className="btn accent sm">
-                Open teardown <span className="arrow">→</span>
+                Open teardown →
               </Link>
             )}
           </div>
 
-          <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
+          <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
             {events.map((ev) => (
-              <div key={ev.id} className="row" style={{ alignItems: "flex-start", gap: 12, padding: "8px 10px", borderRadius: 8, background: "var(--paper-2)" }}>
-                <span className="tag mono" style={{ flex: "none" }}>{STAGE_LABEL[ev.stage] || ev.stage}</span>
+              <div key={ev.id} className="row" style={{ alignItems: "baseline", gap: 14, padding: "6px 0", borderTop: "1px solid var(--line)" }}>
+                <span className="tiny mono faint" style={{ width: 120, flex: "none" }}>{STAGE_LABEL[ev.stage] || ev.stage}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="small" style={{ color: "var(--ink)" }}>{ev.message}</div>
+                  <div className="small">{ev.message}</div>
                   {ev.data && Array.isArray(ev.data.tech) && ev.data.tech.length > 0 && (
-                    <div className="row" style={{ gap: 5, marginTop: 6 }}>
+                    <div className="row" style={{ gap: 5, marginTop: 5 }}>
                       {(ev.data.tech as { name: string }[]).map((t) => (
                         <span key={t.name} className="tag observed">{t.name}</span>
-                      ))}
-                    </div>
-                  )}
-                  {ev.data && Array.isArray(ev.data.sources) && ev.data.sources.length > 0 && (
-                    <div className="row" style={{ gap: 5, marginTop: 6 }}>
-                      {(ev.data.sources as { id: string; kind: string; url: string }[]).map((s) => (
-                        <span key={s.id} className="tag">{s.id} · {s.kind}</span>
                       ))}
                     </div>
                   )}
                 </div>
               </div>
             ))}
-            {error && (
-              <div className="callout" style={{ borderColor: "var(--d5)", color: "var(--d5)" }}>
-                <strong>Error:</strong> {error}
-              </div>
-            )}
+            {error && <div className="small" style={{ color: "var(--d5)", paddingTop: 8 }}>{error}</div>}
           </div>
         </div>
       )}
