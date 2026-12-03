@@ -41,4 +41,13 @@ flowchart LR
 
 ### ADR-05: Native HTTP JSON-RPC 2.0 MCP server alongside REST
 - **Context:** Builders increasingly evaluate architectures directly from Claude Code, Cursor, or Antigravity rather than switching browser tabs.
-- **Decision:** [`src/app/api/mcp/route.ts`](../src/app/api/mcp/route.ts) implements the Model Context Protocol (`initialize`, `tools/list`, `tools/call`) directly as a stateless Next.js route handler, exposing `search_teardowns`, `get_teardown`, `compare_teardowns`, `get_agents_md`, and `check_website_stack`.
+- **Decision:** [`src/app/api/mcp/route.ts`](../src/app/api/mcp/route.ts) implements the Model Context Protocol (`initialize`, `tools/list`, `tools/call`) directly as a stateless Next.js route handler, exposing 7 tools: `search_teardowns`, `get_teardown`, `compare_teardowns`, `find_architectural_twins`, `get_agents_md`, `check_website_stack`, and `analyze_github_repo`.
+
+### ADR-06: Automated eval harness with adversarial hallucination tests
+- **Context:** Prompt changes and model upgrades silently regress grounding quality unless gated by deterministic evals.
+- **Decision:** [`src/lib/evals.ts`](../src/lib/evals.ts) and [`scripts/run-eval.ts`](../scripts/run-eval.ts) run as a CI gate (`pnpm eval`), validating 100% schema conformance, 100% citation grounding across the 20-product catalog, 3× zero-drift deterministic scoring, and 8 adversarial stress tests (fabricated quotes, missing source IDs, negation polarity flips, dangling refs), publishing results publicly at `/evals`.
+
+### ADR-07: Dual-signal Build-vs-Fork analysis (Architectural Twins + GitHub Fork-Readiness)
+- **Context:** Knowing a product is 4/5 hard is only half the decision — builders also need to know whether an open-source alternative is actually healthy enough to fork and which solved architectures share the same bottlenecks.
+- **Decision:** [`src/lib/similarity.ts`](../src/lib/similarity.ts) computes weighted cosine + Jaccard + TF-IDF overlap across dimensions, stack layers, and bottlenecks to surface Architectural Twins, while [`src/lib/repo-analyzer.ts`](../src/lib/repo-analyzer.ts) evaluates live GitHub repository telemetry across 5 deterministic axes (license, commit velocity, bus factor, adoption, maintenance hygiene).
+

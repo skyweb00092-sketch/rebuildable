@@ -8,9 +8,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const items = await listSummaries();
   const base = SITE.url;
   const staticPaths = [
-    "", "/teardowns", "/generate", "/compare", "/tools/estimate", "/tools/stack-checker",
+    "", "/teardowns", "/generate", "/compare", "/tools/estimate", "/tools/fork-readiness", "/tools/stack-checker",
     "/lock-in", "/alternatives", "/badge", "/build-logs", "/changes", "/watchlist",
-    "/developers", "/methodology", "/pricing", "/guardrails", "/legal", "/terms", "/privacy",
+    "/evals", "/status", "/developers", "/methodology", "/pricing", "/guardrails", "/legal", "/terms", "/privacy",
   ];
 
   const entries: MetadataRoute.Sitemap = staticPaths.map((p) => ({

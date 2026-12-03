@@ -19,8 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf8f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#131110" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f7f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#111213" },
   ],
 };
 
@@ -43,24 +43,25 @@ function Header() {
           rebuildable
         </Link>
         <nav className="nav" aria-label="Primary">
-          <Link href="/teardowns">Teardowns</Link>
+          <Link href="/teardowns">Index</Link>
           <Link href="/compare">Compare</Link>
           <div className="nav-dd">
             <button className="navlink" aria-haspopup="true">Tools ▾</button>
             <div className="nav-dd-menu" role="menu">
-              <Link href="/tools/estimate" role="menuitem"><strong>Estimate calculator</strong><span>Your team, your scope, your budget</span></Link>
-              <Link href="/tools/stack-checker" role="menuitem"><strong>Stack checker</strong><span>What any site is built with</span></Link>
-              <Link href="/lock-in" role="menuitem"><strong>Lock-in & portability</strong><span>How easy it is to leave each tool</span></Link>
-              <Link href="/alternatives" role="menuitem"><strong>Open-source alternatives</strong><span>Self-hostable starting points</span></Link>
+              <Link href="/tools/estimate" role="menuitem"><strong>Estimate calculator</strong><span>Team size, scope &amp; budget</span></Link>
+              <Link href="/tools/fork-readiness" role="menuitem"><strong>GitHub fork-readiness</strong><span>Score any OSS repo (0–100)</span></Link>
+              <Link href="/tools/stack-checker" role="menuitem"><strong>Stack checker</strong><span>Headers, scripts, DNS &amp; security</span></Link>
+              <Link href="/lock-in" role="menuitem"><strong>Lock-in &amp; portability</strong><span>Export &amp; API signals</span></Link>
+              <Link href="/alternatives" role="menuitem"><strong>Open-source alternatives</strong><span>Self-hostable prior art</span></Link>
               <Link href="/badge" role="menuitem"><strong>Difficulty badges</strong><span>Embeddable SVG for READMEs</span></Link>
             </div>
           </div>
-          <Link href="/build-logs">Build logs</Link>
-          <Link href="/developers">API &amp; MCP</Link>
+          <Link href="/evals">Evals</Link>
+          <Link href="/developers">API &amp; CLI</Link>
         </nav>
         <div className="header-cta">
           <Link href="/watchlist" className="btn ghost sm">Watchlist</Link>
-          <Link href="/generate" className="btn accent sm">New teardown <span className="arrow">→</span></Link>
+          <Link href="/generate" className="btn accent sm">New teardown →</Link>
         </div>
       </div>
     </header>
@@ -74,7 +75,7 @@ function Footer() {
         <div className="cols">
           <div>
             <Link href="/" className="brand"><BrandMark /> rebuildable</Link>
-            <p className="small muted" style={{ marginTop: 12, maxWidth: 34 + "ch" }}>
+            <p className="small muted" style={{ marginTop: 12, maxWidth: "34ch" }}>
               Engineering estimates built from public signals, with every claim tied to a source. Not verified internals, not legal advice.
             </p>
           </div>
@@ -90,15 +91,17 @@ function Footer() {
             <h4>Tools</h4>
             <Link href="/generate">Generate a teardown</Link>
             <Link href="/tools/estimate">Estimate calculator</Link>
+            <Link href="/tools/fork-readiness">GitHub fork-readiness</Link>
             <Link href="/tools/stack-checker">Stack checker</Link>
-            <Link href="/lock-in">Lock-in & portability</Link>
+            <Link href="/lock-in">Lock-in &amp; portability</Link>
             <Link href="/alternatives">Open-source alternatives</Link>
             <Link href="/badge">Badges</Link>
           </div>
           <div>
-            <h4>Developers</h4>
-            <Link href="/developers">REST API</Link>
-            <Link href="/developers#mcp">MCP server</Link>
+            <h4>Engineering</h4>
+            <Link href="/evals">Eval scorecard</Link>
+            <Link href="/status">System status</Link>
+            <Link href="/developers">REST API, CLI &amp; MCP</Link>
             <Link href="/methodology">Methodology</Link>
           </div>
           <div>
@@ -111,9 +114,9 @@ function Footer() {
           </div>
         </div>
         <hr className="rule" style={{ margin: "32px 0 16px" }} />
-        <div className="row between tiny muted">
+        <div className="row between tiny faint">
           <span>© {new Date().getUTCFullYear()} {SITE.name}. Estimates from public sources.</span>
-          <span className="mono">Built with the same engine it describes.</span>
+          <span className="mono">Deterministic rubric · Verified citations · Open MCP</span>
         </div>
       </div>
     </footer>

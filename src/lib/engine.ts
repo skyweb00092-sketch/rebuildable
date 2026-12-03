@@ -10,6 +10,7 @@ import { TeardownSchema, type Source, type Teardown, type Fact } from "./schema"
 import { extractReadableText, inspectDns, loadRobots, normalizeTargetUrl, safeFetch, type DnsSignals } from "./fetcher";
 import { detectFromSignals, gradeSecurityHeaders, type DetectedTech } from "./stack-detector";
 import { slugify } from "./site";
+import { recordStageMetric } from "./telemetry";
 
 export type EngineStage = "resolve" | "robots" | "fetch" | "stack" | "analyze" | "ground" | "save" | "done" | "error";
 
@@ -58,32 +59,54 @@ async function emit(jobId: string, stage: EngineStage, message: string, data?: u
   });
 }
 
-async function setJob(jobId: string, patch: { status?: string; slug?: string; mode?: string; error?: string }) {
+async function setJob(jobId: string, patch: { status?: string; slug?: string; mode?: string; error?: string; attempts?: number }) {
   const c = await db();
   const cols: string[] = ["updated_at = ?"];
-  const args: (string | null)[] = [nowIso()];
+  const args: (string | number | null)[] = [nowIso()];
   if (patch.status !== undefined) { cols.push("status = ?"); args.push(patch.status); }
   if (patch.slug !== undefined) { cols.push("slug = ?"); args.push(patch.slug); }
   if (patch.mode !== undefined) { cols.push("mode = ?"); args.push(patch.mode); }
   if (patch.error !== undefined) { cols.push("error = ?"); args.push(patch.error); }
+  if (patch.attempts !== undefined) { cols.push("attempts = ?"); args.push(patch.attempts); }
   args.push(jobId);
   await c.execute({ sql: `UPDATE jobs SET ${cols.join(", ")} WHERE id = ?`, args });
+}
+
+function isRetryableError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  if (/robots\.txt|private|local address|empty url|public domain|not allowed/.test(msg)) return false;
+  return /timeout|abort|econnreset|enotfound|429|502|503|504|network|fetch failed/.test(msg);
 }
 
 export async function createJob(input: string): Promise<string> {
   const id = crypto.randomUUID();
   const c = await db();
   const now = nowIso();
+  const maxAttempts = 3;
   await c.execute({
-    sql: "INSERT INTO jobs (id, input, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)",
-    args: [id, input.trim(), now, now],
+    sql: "INSERT INTO jobs (id, input, status, attempts, max_attempts, created_at, updated_at) VALUES (?, ?, 'queued', 1, ?, ?, ?)",
+    args: [id, input.trim(), maxAttempts, now, now],
   });
-  // Fire and forget in background on this Node process
-  runJob(id, input.trim()).catch(async (err) => {
-    const msg = err instanceof Error ? err.message : String(err);
-    await emit(id, "error", msg);
-    await setJob(id, { status: "error", error: msg });
-  });
+  (async () => {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await setJob(id, { attempts: attempt });
+        await runJob(id, input.trim());
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt < maxAttempts && isRetryableError(err)) {
+          const backoffMs = 800 * Math.pow(2, attempt - 1);
+          await emit(id, "resolve", `Transient error (${msg}); retrying attempt ${attempt + 1}/${maxAttempts} in ${backoffMs}ms`);
+          await new Promise((r) => setTimeout(r, backoffMs));
+          continue;
+        }
+        await emit(id, "error", msg);
+        await setJob(id, { status: "error", error: msg });
+        return;
+      }
+    }
+  })();
   return id;
 }
 
@@ -483,15 +506,20 @@ export async function runJob(jobId: string, input: string) {
   const slug = slugify(target.hostname);
   await setJob(jobId, { slug });
 
+  const tFetch = Date.now();
   const ev = await gatherPublicEvidence(jobId, target);
+  await recordStageMetric({ jobId, stage: "fetch", durationMs: Date.now() - tFetch, ok: true });
+
   const prov = resolveProvider();
   await setJob(jobId, { mode: prov.provider === "heuristic" ? "heuristic" : "llm" });
 
   let rawTeardown: Teardown;
+  const tAnalyze = Date.now();
 
   if (!prov.model) {
     await emit(jobId, "analyze", "No LLM API key configured — synthesizing structured teardown from live public signals (heuristic mode)");
     rawTeardown = buildHeuristicTeardown(slug, ev);
+    await recordStageMetric({ jobId, stage: "analyze", durationMs: Date.now() - tAnalyze, ok: true, provider: "heuristic" });
   } else {
     await emit(jobId, "analyze", `Analyzing ${ev.docs.length} sources with ${prov.provider} (${prov.modelId})`);
     const corpus = ev.docs
@@ -515,13 +543,26 @@ CRITICAL RULES:
 PUBLIC SOURCES:
 ${corpus}`;
 
-    const { output } = await generateText({
+    const res = await generateText({
       model: prov.model,
       output: Output.object({ schema: TeardownSchema }),
       prompt,
     });
+    const tokensIn = res.usage?.inputTokens ?? 0;
+    const tokensOut = res.usage?.outputTokens ?? 0;
+    const estCost = (tokensIn * 0.0000003) + (tokensOut * 0.0000025);
+    await recordStageMetric({
+      jobId,
+      stage: "analyze",
+      durationMs: Date.now() - tAnalyze,
+      ok: true,
+      provider: `${prov.provider}/${prov.modelId}`,
+      tokensIn,
+      tokensOut,
+      costUsd: estCost,
+    });
     rawTeardown = {
-      ...output,
+      ...res.output,
       slug,
       domain: ev.host,
       url: ev.finalUrl,
@@ -531,17 +572,21 @@ ${corpus}`;
     };
   }
 
+  const tGround = Date.now();
   await emit(jobId, "ground", "Verifying citations and running deterministic scoring rubric");
   const { teardown, downgraded } = verifyGrounding(rawTeardown, ev.docs);
   if (downgraded > 0) {
     await emit(jobId, "ground", `Grounding check downgraded ${downgraded} unverified claim${downgraded === 1 ? "" : "s"} to inferred`);
   }
+  await recordStageMetric({ jobId, stage: "ground", durationMs: Date.now() - tGround, ok: true });
 
+  const tSave = Date.now();
   await emit(jobId, "save", `Saving teardown /${teardown.slug} and computing version diff`);
   const { teardown: saved, changes } = await upsertTeardown(
     teardown,
     prov.model ? `Live ${prov.provider} (${prov.modelId}) research` : "Live public-signal heuristic research",
   );
+  await recordStageMetric({ jobId, stage: "save", durationMs: Date.now() - tSave, ok: true });
 
   await setJob(jobId, { status: "done", slug: saved.slug });
   await emit(jobId, "done", `Ready: /${saved.slug}`, { slug: saved.slug, version: saved.version, changes });

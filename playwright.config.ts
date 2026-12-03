@@ -11,13 +11,16 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? 2 : 1,
   reporter: process.env.CI ? [["github"], ["list"]] : [["list"]],
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    ...(useSystemChrome ? { launchOptions: { executablePath: SYSTEM_CHROME } } : {}),
+    launchOptions: {
+      ...(useSystemChrome ? { executablePath: SYSTEM_CHROME } : {}),
+      args: ["--disable-dev-shm-usage"],
+    },
   },
   projects: [
     {

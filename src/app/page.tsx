@@ -90,28 +90,28 @@ export default async function HomePage() {
             <Link href="/methodology" className="small link">Read methodology →</Link>
           </div>
           <div className="grid c4" style={{ "--gap": "24px" } as React.CSSProperties}>
+            <Link href="/tools/fork-readiness" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
+              <div className="h3">GitHub fork-readiness</div>
+              <p className="small muted" style={{ marginTop: 6 }}>
+                Score any public GitHub repo (0–100) across license, commit velocity, bus factor, and maintenance hygiene.
+              </p>
+            </Link>
             <Link href="/tools/estimate" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
               <div className="h3">Estimate calculator</div>
               <p className="small muted" style={{ marginTop: 6 }}>
-                Toggle modules, scale team size with Brooks&apos;s Law overhead, model budget, and download <code>AGENTS.md</code>.
+                Toggle modules, scale team size with Brooks&apos;s Law overhead, model budget, and export <code>AGENTS.md</code>.
               </p>
             </Link>
-            <Link href="/tools/stack-checker" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
-              <div className="h3">Stack checker</div>
+            <Link href="/evals" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
+              <div className="h3">Eval scorecard</div>
               <p className="small muted" style={{ marginTop: 6 }}>
-                Inspect any site&apos;s public headers, scripts, cookies, DNS MX/TXT/NS, and security header grade.
-              </p>
-            </Link>
-            <Link href="/lock-in" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
-              <div className="h3">Lock-in &amp; export</div>
-              <p className="small muted" style={{ marginTop: 6 }}>
-                Compare data portability (0–10) across export formats, public APIs, and plan gating.
+                Automated schema, citation faithfulness, and adversarial hallucination-catch benchmarks across models.
               </p>
             </Link>
             <Link href="/developers" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
-              <div className="h3">REST API &amp; MCP</div>
+              <div className="h3">REST API, CLI &amp; MCP</div>
               <p className="small muted" style={{ marginTop: 6 }}>
-                Query teardowns, compare products, or pull starter specs directly inside Claude Code, Cursor, or Antigravity.
+                Scaffold clean-room starter repos via CLI or query 7 MCP tools from Claude Code, Cursor, and Antigravity.
               </p>
             </Link>
           </div>

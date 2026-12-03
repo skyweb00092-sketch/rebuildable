@@ -1,0 +1,13 @@
+{
+  "name": "rebuildable-cli",
+  "version": "1.0.0",
+  "description": "CLI for Rebuildable: search software teardowns, compare complexity profiles, and scaffold clean-room starter repos (AGENTS.md, ARCHITECTURE.md, ADRs).",
+  "type": "module",
+  "bin": {
+    "rebuildable": "./bin/rebuildable.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

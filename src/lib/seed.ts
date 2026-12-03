@@ -7,14 +7,15 @@ import { overallScore, difficultyIndex } from "./scoring";
 
 export const SEED_DIR = path.join(process.cwd(), "data", "seed");
 
-/** Loads curated seed teardowns from data/seed/*.json when the DB is empty. */
-export async function seedIfEmpty(c: Client) {
-  const r = await c.execute("SELECT COUNT(*) AS n FROM teardowns");
-  if (Number(r.rows[0].n) > 0) return;
+/** Syncs any newly added curated seed teardowns from data/seed/*.json without overwriting existing rows. */
+export async function seedMissing(c: Client) {
   if (!fs.existsSync(SEED_DIR)) return;
+  const existing = new Set((await c.execute("SELECT slug FROM teardowns")).rows.map((r) => String(r.slug)));
   const files = fs.readdirSync(SEED_DIR).filter((f) => f.endsWith(".json"));
   const now = new Date().toISOString();
   for (const f of files) {
+    const slug = f.replace(/\.json$/, "");
+    if (existing.has(slug)) continue;
     const raw = JSON.parse(fs.readFileSync(path.join(SEED_DIR, f), "utf8"));
     const parsed = TeardownSchema.safeParse(raw);
     if (!parsed.success) {
@@ -35,7 +36,8 @@ export async function seedIfEmpty(c: Client) {
   }
 }
 
-/** Deterministic pseudo-popularity so "Most popular" sorting is stable on a fresh install. */
+export const seedIfEmpty = seedMissing;
+
 function seededViews(slug: string) {
   let h = 0;
   for (const ch of slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

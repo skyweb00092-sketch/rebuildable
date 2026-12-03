@@ -1,0 +1,104 @@
+{
+  "slug": "dropbox",
+  "name": "Dropbox",
+  "domain": "dropbox.com",
+  "url": "https://dropbox.com",
+  "category": "Storage",
+  "tagline": "Cross-platform cloud file storage and block-level synchronization platform backed by a Rust sync engine and custom exabyte-scale blob infrastructure.",
+  "researchedAt": "2026-12-03",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "compose",
+    "headline": "Compose S3/R2 with Nextcloud or Syncthing",
+    "rationale": "Building a basic web file drive backed by S3/R2 is easy; rebuilding Dropbox's cross-OS block-level sync engine (Nucleus) and exabyte-scale erasure-coded blob store (Magic Pocket) is one of the hardest infrastructure problems in consumer software. Filesystem quirks across APFS, NTFS and ext4—case folding, Unicode normalization, atomic renames, partial cloud-only placeholders and offline conflict resolution—take years to get data-loss-free. Compose S3/R2 with Nextcloud, oCIS or Syncthing instead.",
+    "bestFor": "Teams wanting private S3-backed file sync and sharing under their own infrastructure using Nextcloud, ownCloud Infinite Scale or peer-to-peer Syncthing.",
+    "notFor": "Writing a custom cross-OS desktop filesystem sync daemon or bare-metal exabyte storage cluster from scratch."
+  },
+  "dimensions": {
+    "data": { "score": 5, "reason": "Exabyte-scale immutable content-addressed 4 MB blocks, cross-file deduplication, erasure coding, version histories and globally consistent folder/ACL metadata namespaces.", "evidence": ["F3", "F4"] },
+    "integrations": { "score": 3, "reason": "Mature HTTP v2 API, webhooks, OAuth app integrations, Apple File Provider / Windows Cloud Files OS APIs and Microsoft/Google document integrations.", "evidence": ["F5", "F6"] },
+    "realtime": { "score": 4, "reason": "Near-real-time multi-device file delta propagation, long-poll cursor streams, LAN sync and deterministic offline conflict resolution.", "evidence": ["F4", "F6"] },
+    "compliance": { "score": 4, "reason": "Enterprise SOC 2/ISO 27001/HIPAA readiness, encryption in transit and at rest, granular team folder ACLs, audit logs, legal holds and ransomware rollback.", "evidence": ["F7", "F8"] },
+    "domain": { "score": 5, "reason": "Cross-OS filesystem synchronization handling case-insensitive vs case-sensitive paths, Unicode normalization, symlinks, file locks, atomic renames, crash recovery and online-only virtual files.", "evidence": ["F4", "F6"] },
+    "frontend": { "score": 3, "reason": "Web file browser with rich document/media/CAD previews, granular link sharing and native Finder/Explorer virtual-filesystem integrations.", "evidence": ["F6"] },
+    "infra": { "score": 5, "reason": "Custom bare-metal exabyte storage clusters (Magic Pocket), Envoy edge proxies, global PoPs, multi-region metadata replication and massive chunk upload/download throughput.", "evidence": ["F1", "F2", "F3"] }
+  },
+  "coreScope": "Content-addressed chunked upload/download API over S3/R2, hierarchical folder metadata with revisions, shareable links and a web file browser.",
+  "mvpScope": "Cross-platform desktop sync daemon with block-level delta uploads, offline conflict copies, long-poll change cursors, team folder permissions, trash/version restore and HTTP v2 API.",
+  "biggestUncertainty": "Guaranteeing zero silent data loss across every OS filesystem edge case (macOS File Provider, Windows Cloud Filter, offline concurrent renames and interrupted crashes).",
+  "components": [
+    { "id": "chunked-blob-store", "name": "Content-addressed 4 MB chunk & dedup storage", "description": "Split files into SHA-256 content-addressed blocks, deduplicate uploads and store encrypted chunks on S3/R2 with integrity verification.", "tier": "core", "days": [5, 9], "risk": "medium" },
+    { "id": "namespace-metadata", "name": "Hierarchical file tree, revisions & cursor log", "description": "Transactional folder/file metadata store, append-only change journal for incremental sync cursors and version history.", "tier": "core", "days": [6, 11], "risk": "high" },
+    { "id": "web-browser-sharing", "name": "Web file manager, previews & link sharing", "description": "Fast directory browser, resumable browser uploads, password/expiry share links and PDF/image/video previews.", "tier": "core", "days": [5, 10], "risk": "low" },
+    { "id": "auth-team-acls", "name": "User auth, shared folders & namespace ACLs", "description": "Team accounts, nested shared-folder permissions, invite flows and role-based access enforcement.", "tier": "core", "days": [4, 8], "risk": "medium" },
+    { "id": "desktop-sync-engine", "name": "Cross-OS Rust sync engine & conflict resolver", "description": "Local SQLite state tree, OS file watcher, three-way local/remote diffing, delta chunk sync and safe conflict-copy creation.", "tier": "mvp", "days": [18, 34], "risk": "high" },
+    { "id": "public-api-webhooks", "name": "HTTP sync API, OAuth & change webhooks", "description": "Cursor-based list_folder/longpoll endpoints, chunked upload sessions, OAuth apps and account change webhooks.", "tier": "mvp", "days": [4, 8], "risk": "low" },
+    { "id": "version-recovery", "name": "Deleted-file restore & ransomware rewind", "description": "Point-in-time folder rewind, retention policies, garbage collection of unreferenced chunks and audit trails.", "tier": "mvp", "days": [5, 10], "risk": "medium" },
+    { "id": "virtual-fs-placeholders", "name": "Online-only virtual files (macOS File Provider & Win CFAPI)", "description": "On-demand hydration of cloud-only files inside Finder and Windows Explorer without consuming local disk.", "tier": "parity", "days": [16, 30], "risk": "high" },
+    { "id": "mobile-camera-sync", "name": "iOS/Android clients & background camera uploads", "description": "Offline-pinned mobile files, photo/video incremental backup and native OS document-picker integration.", "tier": "parity", "days": [12, 22], "risk": "medium" },
+    { "id": "erasure-storage-enterprise", "name": "Multi-region storage tiers, SAML SSO & legal holds", "description": "Cold/hot chunk tiering, enterprise SSO/SCIM, compliance holds, DLP alerts and admin analytics.", "tier": "parity", "days": [12, 24], "risk": "high" }
+  ],
+  "foundationDays": [4, 8],
+  "hardProblems": [
+    { "title": "Data-loss-free cross-OS filesystem synchronization", "detail": "Reconciling concurrent offline edits, directory cycles, case-sensitivity mismatches, Unicode NFC/NFD paths and OS file locks across macOS, Windows and Linux is notoriously subtle—Dropbox famously rewrote its entire sync engine in Rust (Nucleus) with formal testing.", "type": "engineering", "difficulty": "extreme", "evidence": ["F4"] },
+    { "title": "Exabyte-scale durability and storage economics", "detail": "Storing exabytes of customer files with 99.9999999999% durability while keeping margins viable on flat-rate plans drove Dropbox to build its custom bare-metal erasure-coded storage system, Magic Pocket.", "type": "scale", "difficulty": "extreme", "evidence": ["F3"] },
+    { "title": "OS virtual filesystem APIs (macOS File Provider & Windows Cloud Files)", "detail": "Integrating online-only cloud files natively into Finder and Explorer depends on constantly evolving, tightly sandboxed OS kernel/extension APIs with strict timeout and memory limits.", "type": "platform", "difficulty": "high", "evidence": ["F4", "F6"] }
+  ],
+  "moat": [
+    "Custom exabyte-scale Magic Pocket storage hardware delivering far lower unit cost than retail cloud object storage",
+    "15+ years of battle-tested cross-OS sync engine edge-case hardening and user trust",
+    "Deep team shared-folder gravity and ubiquitous third-party app/device integrations"
+  ],
+  "platforms": [
+    { "name": "Apple macOS (File Provider) & Microsoft Windows (Cloud Files API)", "role": "Native desktop filesystem integration for online-only synced folders", "risk": "OS vendors ship competing native cloud drives (iCloud Drive, OneDrive) and dictate File Provider API constraints.", "evidence": ["F4", "F6"] },
+    { "name": "Custom bare-metal data centers & global PoPs", "role": "Magic Pocket blob storage and Envoy edge termination", "risk": "Massive capital expenditure and hardware operations overhead to replicate independently.", "evidence": ["F1", "F3"] }
+  ],
+  "stack": [
+    { "layer": "Edge proxy & transport", "choice": "Envoy with HTTP/3 (QUIC) and HSTS preload", "label": "observed", "reason": "Response headers on dropbox.com and www.dropbox.com return server: envoy, alt-svc: h3 and strict-transport-security.", "evidence": ["F1", "F2"] },
+    { "layer": "Blob storage engine", "choice": "Magic Pocket (custom Rust/Go exabyte-scale erasure-coded store)", "label": "stated", "reason": "Dropbox's engineering blog documents Magic Pocket, its custom immutable block storage system powering exabytes of user data.", "evidence": ["F3"] },
+    { "layer": "Desktop sync engine", "choice": "Nucleus (Rust)", "label": "stated", "reason": "Dropbox's tech blog details rewriting the core cross-platform desktop sync engine into Rust (Nucleus).", "evidence": ["F4"] },
+    { "layer": "Public API", "choice": "Dropbox HTTP v2 API & webhooks", "label": "stated", "reason": "Dropbox publishes a comprehensive HTTP v2 API covering chunked file upload/download, cursor sync and sharing.", "evidence": ["F5"] },
+    { "layer": "Metadata & application services", "choice": "Sharded MySQL (Edgestore) & Python/Go/Rust services", "label": "inferred", "reason": "Dropbox's long-standing sharded relational metadata layer and backend services coordinate billions of file namespaces.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Nextcloud", "url": "https://github.com/nextcloud/server", "license": "AGPL-3.0", "covers": "Self-hosted cloud storage, web file browser, desktop/mobile sync clients, link sharing and team permissions over local or S3 storage.", "missing": "Dropbox's ultra-fast block-level Rust sync efficiency and custom exabyte storage economics.", "selfHostable": true },
+    { "name": "Syncthing", "url": "https://github.com/syncthing/syncthing", "license": "MPL-2.0", "covers": "Fast, battle-tested open-source peer-to-peer block-level file synchronization across macOS, Windows, Linux and Android.", "missing": "Centralized cloud web browser, shareable public links, online-only virtual files and enterprise team ACLs.", "selfHostable": true },
+    { "name": "ownCloud Infinite Scale (oCIS)", "url": "https://github.com/owncloud/ocis", "license": "Apache-2.0", "covers": "Cloud-native Go microservice file sync-and-share platform with WebDAV/desktop clients, S3 backends and high throughput.", "missing": "Consumer ecosystem polish and Dropbox's extensive third-party app integrations.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "yes", "note": "Synced files already sit in standard local folders on disk, and all cloud files can be downloaded via desktop sync, web ZIP or the HTTP API.", "evidence": ["F5", "F6"] },
+    "api": { "status": "yes", "note": "Mature, well-documented HTTP v2 API with cursor-based folder sync, chunked upload/download and sharing endpoints.", "evidence": ["F5"] },
+    "planGated": { "status": "partial", "note": "Desktop sync, file downloads and the HTTP API are available on Basic free accounts, while long version histories, audit logs and large team migrations require paid plans.", "evidence": ["F5", "F8"] },
+    "openFormats": { "status": "yes", "note": "User files are stored and synced verbatim in their original standard filesystem formats.", "evidence": ["F6"] }
+  },
+  "detectedTech": [
+    { "name": "Envoy", "category": "Edge proxy", "confidence": 100 },
+    { "name": "HTTP/3", "category": "Transport", "confidence": 100 },
+    { "name": "Rust", "category": "Sync & storage engine", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://www.dropbox.com/", "kind": "headers", "title": "Response headers for dropbox.com", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S2", "url": "https://dropbox.tech/infrastructure/inside-the-magic-pocket", "kind": "blog", "title": "Inside the Magic Pocket — Dropbox Tech", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S3", "url": "https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine", "kind": "blog", "title": "Rewriting the heart of our sync engine — Dropbox Tech", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S4", "url": "https://www.dropbox.com/developers/documentation/http/documentation", "kind": "api", "title": "Dropbox HTTP API v2 Documentation", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S5", "url": "https://www.dropbox.com/features/sync", "kind": "homepage", "title": "Dropbox File Sync Features", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S6", "url": "https://www.dropbox.com/security", "kind": "security", "title": "Dropbox Security & Compliance", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S7", "url": "https://www.dropbox.com/plans", "kind": "pricing", "title": "Dropbox Plans & Pricing", "fetchedAt": "2026-12-03", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Dropbox terminates edge traffic with Envoy supporting HTTP/3 and HSTS preload.", "quote": "server: envoy … strict-transport-security: max-age=31536000; includeSubDomains; preload … alt-svc: h3=\":443\"; ma=86400", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Dropbox response headers expose custom edge-routing telemetry including x-dropbox-response-origin and request tracing IDs.", "quote": "x-dropbox-response-origin: far_remote … x-dropbox-request-id: …", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Dropbox stores user files as immutable 4 MB content-addressed blocks inside Magic Pocket, its custom exabyte-scale erasure-coded storage system.", "sourceId": "S2", "label": "stated", "topic": "scale" },
+    { "id": "F4", "claim": "Dropbox rewrote its cross-platform desktop sync engine (Nucleus) in Rust to handle filesystem edge cases, offline reconciliation and scale reliably.", "sourceId": "S3", "label": "stated", "topic": "stack" },
+    { "id": "F5", "claim": "Dropbox exposes a documented HTTP v2 API with chunked uploads, cursor-based folder sync, sharing controls and webhooks.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Dropbox provides automatic cross-device file synchronization, delta sync and online-only file access integrated into desktop filesystems.", "sourceId": "S5", "label": "stated", "topic": "feature" },
+    { "id": "F7", "claim": "Dropbox publishes enterprise security controls including AES-256 encryption at rest, TLS in transit, SOC 2/ISO certifications and team governance.", "sourceId": "S6", "label": "stated", "topic": "security" },
+    { "id": "F8", "claim": "Dropbox offers a free Basic plan for core file sync and storage, while paid individual and team plans add terabytes of storage, extended version recovery and admin controls.", "sourceId": "S7", "label": "stated", "topic": "pricing" }
+  ],
+  "gaps": [
+    "Current bare-metal capacity and regional breakdown of Magic Pocket data centers are not publicly disclosed.",
+    "Exact per-endpoint rate-limit ceilings for high-volume Enterprise API apps vary by team plan and are not fixed in public docs."
+  ]
+}

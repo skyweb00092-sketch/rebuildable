@@ -1,0 +1,98 @@
+{
+  "slug": "excalidraw",
+  "name": "Excalidraw",
+  "domain": "excalidraw.com",
+  "url": "https://excalidraw.com",
+  "category": "Design",
+  "tagline": "Open-source virtual whiteboard for sketching hand-drawn diagrams with end-to-end encrypted real-time collaboration and an embeddable React canvas.",
+  "researchedAt": "2026-12-03",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Embed or fork Excalidraw under MIT",
+    "rationale": "Excalidraw's core whiteboard—infinite HTML5 Canvas rendering, hand-drawn Rough.js strokes, arrow bindings, SVG/PNG/JSON export and the @excalidraw/excalidraw React package—is already MIT-licensed open source. Rebuilding canvas hit-testing, multi-select geometry and freehand smoothing from scratch makes little sense unless you need radically different primitives; embed the MIT package and build only your custom storage, auth or collaboration backend.",
+    "bestFor": "Product teams adding a diagramming canvas inside docs, wikis or internal tools, or teams self-hosting a private team whiteboard with custom workspace permissions.",
+    "notFor": "Reimplementing a hand-drawn 2D canvas engine from zero when the upstream MIT library already solves the hardest interaction edge cases."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Diagrams are compact JSON element arrays with optional content-addressed binary image blobs stored locally or encrypted on object storage.", "evidence": ["F2", "F4"] },
+    "integrations": { "score": 2, "reason": "Published as an embeddable React npm package with clean imperative props, SVG/PNG/JSON import-export and Mermaid-to-Excalidraw conversion.", "evidence": ["F2", "F3"] },
+    "realtime": { "score": 3, "reason": "Live multiplayer rooms with WebSocket broadcasts, ephemeral cursor presence, element-version reconciliation and client-side AES-GCM encryption.", "evidence": ["F4"] },
+    "compliance": { "score": 2, "reason": "End-to-end encryption with keys held in the URL hash keeps the collaboration relay zero-knowledge; Excalidraw+ adds workspace auth and access controls.", "evidence": ["F4", "F5"] },
+    "domain": { "score": 3, "reason": "Deterministic Rough.js sketchy rendering, arrow-to-shape bindings, elbow routing, multi-element transform math, undo/redo stacks and crisp SVG export.", "evidence": ["F2", "F3"] },
+    "frontend": { "score": 4, "reason": "60fps HTML5 Canvas infinite viewport with pan/zoom, multi-select bounding boxes, inline text wrapping, freehand pressure smoothing, frames and touch/stylus ergonomics.", "evidence": ["F2", "F3"] },
+    "infra": { "score": 2, "reason": "Static SPA served from a global CDN, lightweight Socket.IO/WebSocket room relay and encrypted object storage for shared scenes and images.", "evidence": ["F1", "F4"] }
+  },
+  "coreScope": "Infinite 2D HTML5 Canvas with hand-drawn rectangles/ellipses/arrows/text, pan/zoom, multi-select resize/rotate, undo/redo and local .excalidraw JSON save/load.",
+  "mvpScope": "Arrow-to-shape bindings, freehand pen, embedded images, PNG/SVG export with embedded scene metadata, reusable shape libraries and E2EE live collaboration rooms.",
+  "biggestUncertainty": "Deciding whether to adopt Excalidraw's versioned-element broadcast model or replace it with a CRDT (Yjs/Automerge) if you need long-lived offline multi-user workspace syncing.",
+  "components": [
+    { "id": "canvas-viewport", "name": "Infinite 2D Canvas renderer & viewport controls", "description": "High-DPI HTML5 Canvas pipeline, pan/zoom transforms, culling and deterministic Rough.js hand-drawn stroke caching.", "tier": "core", "days": [5, 9], "risk": "medium" },
+    { "id": "geometry-selection", "name": "Hit-testing, multi-select & transform handles", "description": "Bounding-box math, rotated shape selection, group resize/rotate, alignment snapping and keyboard nudging.", "tier": "core", "days": [5, 10], "risk": "high" },
+    { "id": "shapes-arrows-text", "name": "Core primitives, bound arrows & inline text", "description": "Rectangles, diamonds, ellipses, bound connectors that follow moved shapes, freehand strokes and multiline text boxes.", "tier": "core", "days": [5, 9], "risk": "medium" },
+    { "id": "scene-history-io", "name": "Undo/redo stack & JSON/SVG/PNG export", "description": "Immutable scene snapshots, clipboard copy/paste, .excalidraw JSON persistence and crisp SVG/PNG export.", "tier": "core", "days": [3, 6], "risk": "low" },
+    { "id": "e2ee-collab-rooms", "name": "E2EE WebSocket rooms & live presence", "description": "Client-side WebCrypto AES-GCM key generation in URL fragments, Socket.IO room relay, live cursors and version-based element reconciliation.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "images-libraries", "name": "Embedded images & reusable shape libraries", "description": "Encrypted binary image upload/caching, drag-and-drop assets and importable community stencil libraries.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "embed-sdk-api", "name": "Embeddable React component & imperative API", "description": "Packaged React widget exposing scene state callbacks, theme/UI customization and programmatic diagram insertion.", "tier": "mvp", "days": [3, 6], "risk": "low" },
+    { "id": "workspaces-folders", "name": "Excalidraw+ workspaces, folders & permissions", "description": "Team accounts, cloud-persisted scene libraries, folder hierarchy, share links and role-based access control.", "tier": "parity", "days": [6, 11], "risk": "medium" },
+    { "id": "frames-presentations", "name": "Frames, presentation slides & Mermaid import", "description": "Clipped artboard frames, slide-deck presentation mode, laser pointer and Mermaid syntax-to-diagram generation.", "tier": "parity", "days": [4, 8], "risk": "medium" },
+    { "id": "ai-diagram-gen", "name": "Text-to-diagram & wireframe-to-code AI helpers", "description": "Prompted Mermaid/scene generation and vision-model conversion of rough sketches into HTML prototypes.", "tier": "parity", "days": [4, 7], "risk": "low" }
+  ],
+  "foundationDays": [2, 4],
+  "hardProblems": [
+    { "title": "Rotated multi-element geometry and bound-arrow routing", "detail": "Keeping arrow endpoints, labels and elbow routes visually attached while groups of rotated shapes are resized, flipped or dragged takes careful computational geometry and dozens of edge-case tests.", "type": "engineering", "difficulty": "high", "evidence": ["F2", "F3"] },
+    { "title": "Reconciling concurrent edits inside zero-knowledge E2EE rooms", "detail": "Because the relay server cannot inspect encrypted payloads, clients must handle out-of-order broadcasts, element version conflicts and late-joiner full-scene hydration entirely in the browser.", "type": "engineering", "difficulty": "medium", "evidence": ["F4"] },
+    { "title": "Consistent canvas performance across huge diagrams and mobile touch", "detail": "Maintaining smooth 60fps pan/zoom on boards with thousands of sketchy SVG/Rough.js paths while supporting palm rejection, pinch-zoom and crisp Retina text requires aggressive element caching.", "type": "engineering", "difficulty": "medium", "evidence": ["F2"] }
+  ],
+  "moat": [
+    "Massive open-source community adoption (130k+ GitHub stars) and ecosystem embeds across Obsidian, Notion and developer docs",
+    "Iconic, low-intimidation hand-drawn aesthetic that became the default standard for engineering architecture diagrams",
+    "Zero-friction free web app funnel feeding team workspace upgrades in Excalidraw+"
+  ],
+  "platforms": [
+    { "name": "Browser HTML5 Canvas & WebCrypto APIs", "role": "Client-side rendering, local IndexedDB storage and AES-GCM encryption", "risk": "Browser font-metric differences and mobile Safari canvas memory limits require cross-browser workarounds.", "evidence": ["F2", "F4"] },
+    { "name": "Vercel & cloud object storage", "role": "Static SPA delivery and encrypted scene/room blob persistence", "risk": "Minimal lock-in; the MIT SPA and room relay can be self-hosted anywhere.", "evidence": ["F1", "F2"] }
+  ],
+  "stack": [
+    { "layer": "Edge / Static hosting", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on excalidraw.com return server: Vercel, x-vercel-cache: HIT and HSTS.", "evidence": ["F1"] },
+    { "layer": "Canvas & UI library", "choice": "TypeScript, React, HTML5 Canvas & Rough.js", "label": "stated", "reason": "The MIT-licensed excalidraw/excalidraw repository builds the whiteboard in TypeScript/React using HTML5 Canvas and Rough.js.", "evidence": ["F2", "F3"] },
+    { "layer": "Collaboration & E2EE", "choice": "WebCrypto AES-GCM & WebSocket room relay", "label": "stated", "reason": "Excalidraw's encryption post documents browser-side AES-GCM encryption with keys stored in the URL fragment so the server never sees plaintext scenes.", "evidence": ["F4"] },
+    { "layer": "Excalidraw+ cloud backend", "choice": "Managed cloud API & encrypted blob storage", "label": "inferred", "reason": "Commercial Excalidraw+ workspaces add cloud persistence, team folders and billing on top of the open-source editor.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Excalidraw (MIT core)", "url": "https://github.com/excalidraw/excalidraw", "license": "MIT", "covers": "The complete hand-drawn whiteboard editor, React npm package, library system and self-hostable Docker image.", "missing": "Hosted Excalidraw+ cloud workspace folders, team permissions and presentation tools.", "selfHostable": true },
+    { "name": "Drawnix", "url": "https://github.com/plait-board/drawnix", "license": "MIT", "covers": "Open-source all-in-one whiteboard supporting mind maps, flowcharts, freehand drawing and Mermaid conversion.", "missing": "Excalidraw's massive community stencil library and ubiquitous third-party embeds.", "selfHostable": true },
+    { "name": "draw.io", "url": "https://github.com/jgraph/drawio", "license": "Apache-2.0", "covers": "Mature client-side diagramming editor with rich UML, cloud architecture icon packs and offline desktop/web support.", "missing": "Lightweight hand-drawn sketching feel and zero-config E2EE multiplayer rooms.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "yes", "note": "Users can export any board with one click to .excalidraw JSON, SVG or PNG (including PNGs with embedded editable scene JSON).", "evidence": ["F2", "F3"] },
+    "api": { "status": "yes", "note": "The MIT-licensed @excalidraw/excalidraw React package exposes a full documented imperative API for reading, mutating and exporting scenes.", "evidence": ["F3"] },
+    "planGated": { "status": "no", "note": "The full whiteboard editor, E2EE live collaboration and all open export formats are free and open source; Excalidraw+ only charges for hosted team workspaces.", "evidence": ["F2", "F5"] },
+    "openFormats": { "status": "yes", "note": "Scenes are plain JSON (.excalidraw) alongside standard SVG and PNG exports.", "evidence": ["F2", "F3"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "React", "category": "UI library", "confidence": 100 },
+    { "name": "HTML5 Canvas", "category": "Graphics", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://excalidraw.com/", "kind": "headers", "title": "Response headers for excalidraw.com", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S2", "url": "https://github.com/excalidraw/excalidraw", "kind": "repo", "title": "excalidraw/excalidraw GitHub repository", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S3", "url": "https://docs.excalidraw.com/", "kind": "docs", "title": "Excalidraw Developer & Package Documentation", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S4", "url": "https://plus.excalidraw.com/blog/end-to-end-encryption", "kind": "blog", "title": "End-to-End Encryption in the Browser — Excalidraw", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S5", "url": "https://plus.excalidraw.com/pricing", "kind": "pricing", "title": "Excalidraw+ Pricing", "fetchedAt": "2026-12-03", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Excalidraw serves its web application on Vercel with edge caching and HSTS enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Excalidraw is an MIT-licensed open-source TypeScript/React virtual whiteboard supporting JSON, SVG and PNG exports.", "sourceId": "S2", "label": "stated", "topic": "stack" },
+    { "id": "F3", "claim": "Excalidraw publishes the @excalidraw/excalidraw React component and imperative API for embedding and programmatically controlling the canvas.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F4", "claim": "Excalidraw encrypts live collaboration rooms end-to-end in the browser using WebCrypto AES-GCM with decryption keys kept in the URL fragment.", "sourceId": "S4", "label": "stated", "topic": "security" },
+    { "id": "F5", "claim": "Excalidraw's core editor and live rooms are free, while Excalidraw+ offers paid hosted team workspaces, cloud storage and collaboration controls.", "sourceId": "S5", "label": "stated", "topic": "pricing" }
+  ],
+  "gaps": [
+    "Server-side architecture of the commercial Excalidraw+ workspace backend is closed-source.",
+    "Exact room concurrency limits and rate caps on the hosted public collaboration relay are not published."
+  ]
+}

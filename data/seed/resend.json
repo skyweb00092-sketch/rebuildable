@@ -1,0 +1,106 @@
+{
+  "slug": "resend",
+  "name": "Resend",
+  "domain": "resend.com",
+  "url": "https://resend.com",
+  "category": "Developer Tools",
+  "tagline": "Developer-first email API and SMTP platform pairing React Email templates with automated domain verification, deliverability monitoring and webhooks.",
+  "researchedAt": "2026-12-03",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "compose",
+    "headline": "Compose AWS SES with React Email",
+    "rationale": "Resend's API surface—sending transactional and broadcast emails, verifying DKIM/SPF DNS records, rendering React templates and forwarding bounce/delivery webhooks—is straightforward to build over AWS SES or Postmark in a couple of weeks. What makes running an independent mail platform genuinely hard is email deliverability at scale: IP warming, ISP reputation pools, spam/phishing abuse defense and feedback-loop handling across Gmail, Outlook and Yahoo.",
+    "bestFor": "Product teams wanting zero-markup transactional email by pairing MIT-licensed React Email with a thin wrapper around AWS SES, or internal tools with modest sending volume.",
+    "notFor": "Competing directly as a multi-tenant public ESP without dedicated deliverability engineers, IP reputation infrastructure and automated anti-abuse systems."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Domains, API keys, audiences/contacts, broadcast templates, suppression lists and time-bounded email delivery logs fit standard relational and append-only storage.", "evidence": ["F3", "F5", "F7"] },
+    "integrations": { "score": 3, "reason": "Official SDKs across Node, Python, Go, Ruby, Rust and PHP, SMTP relay compatibility, signed Svix-style webhooks and DNS verification across registrars.", "evidence": ["F3", "F4", "F6"] },
+    "realtime": { "score": 2, "reason": "Low-latency synchronous send acceptance and near-real-time webhook delivery for bounces, opens and complaints, without live multiplayer state.", "evidence": ["F3", "F6"] },
+    "compliance": { "score": 4, "reason": "Strict DKIM/SPF/DMARC enforcement, one-click unsubscribe headers, suppression compliance, SOC 2 security and aggressive anti-phishing/anti-spam abuse controls.", "evidence": ["F4", "F8"] },
+    "domain": { "score": 3, "reason": "MIME assembly, batch scheduling, idempotency keys, bounce/complaint classification, domain reputation isolation and deliverability diagnostics.", "evidence": ["F3", "F4", "F6"] },
+    "frontend": { "score": 2, "reason": "Crisp developer dashboard with DNS record status checks, searchable email event timelines, HTML/plain-text previews and webhook logs.", "evidence": ["F2", "F4"] },
+    "infra": { "score": 4, "reason": "Multi-region sending queues, upstream MTA/AWS SES routing, shared and dedicated IP pools, reputation monitoring and high-throughput webhook retry workers.", "evidence": ["F1", "F4", "F7"] }
+  },
+  "coreScope": "REST send API and SMTP relay over AWS SES, API key auth, domain DKIM/SPF DNS verification, React Email server rendering and basic delivery log persistence.",
+  "mvpScope": "Batch sending, idempotency keys, signed delivery/bounce/complaint webhooks, automatic suppression lists, multi-language SDKs, contacts/broadcasts and a live event inspector UI.",
+  "biggestUncertainty": "Protecting shared IP reputation and preventing compromised or fraudulent customer accounts from getting your sending pool blocklisted by Gmail and Microsoft.",
+  "components": [
+    { "id": "auth-api-keys", "name": "Teams, RBAC & scoped API keys", "description": "Workspace management, sending-only vs full-access API keys, rate limiting and key rotation.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "domain-dns-verify", "name": "Domain onboarding & DKIM/SPF verification", "description": "Generate DKIM keypairs, SPF/MX return-path records, periodic DNS polling and verified-sender enforcement.", "tier": "core", "days": [3, 6], "risk": "medium" },
+    { "id": "send-api-mta", "name": "Transactional send API, MIME builder & MTA bridge", "description": "REST endpoint, attachment encoding, idempotency keys, durable send queue and AWS SES / SMTP relay dispatch.", "tier": "core", "days": [4, 8], "risk": "medium" },
+    { "id": "react-email-render", "name": "React Email rendering & preview pipeline", "description": "Compile React Email components to cross-client inline HTML and plain text with preview testing.", "tier": "core", "days": [2, 4], "risk": "low" },
+    { "id": "webhooks-events", "name": "Bounce/complaint ingestion & signed webhooks", "description": "Ingest DSN/SNS delivery events, classify hard vs soft bounces, update suppression lists and fan out signed webhooks with retries.", "tier": "mvp", "days": [4, 8], "risk": "medium" },
+    { "id": "smtp-relay", "name": "Authenticated SMTP submission server", "description": "TLS-enabled SMTP endpoint translating legacy app mailers into the unified queue, logs and webhook pipeline.", "tier": "mvp", "days": [3, 6], "risk": "medium" },
+    { "id": "logs-dashboard", "name": "Developer dashboard & email event inspector", "description": "Searchable send logs, rendered HTML/header inspection, deliverability metrics and webhook debugger.", "tier": "mvp", "days": [4, 7], "risk": "low" },
+    { "id": "audiences-broadcasts", "name": "Contacts, segments & marketing broadcasts", "description": "Contact import/export, audience segments, unsubscribe links and rate-paced bulk campaign dispatch.", "tier": "parity", "days": [5, 10], "risk": "medium" },
+    { "id": "dedicated-ips-warmup", "name": "Dedicated IP pools & automated warm-up", "description": "Tenant-isolated IP pools, progressive daily volume ramps, ISP throttling rules and blocklist alerting.", "tier": "parity", "days": [7, 14], "risk": "high" },
+    { "id": "abuse-trust-safety", "name": "Anti-spam scoring & automated abuse controls", "description": "Real-time bounce/complaint rate circuit breakers, content phishing heuristics and tenant quarantine workflows.", "tier": "parity", "days": [6, 12], "risk": "high" }
+  ],
+  "foundationDays": [3, 5],
+  "hardProblems": [
+    { "title": "Multi-tenant IP reputation and inbox placement", "detail": "A single spammer or misconfigured customer loop on a shared IP pool can tank Gmail and Outlook placement for every other tenant; isolating risk requires continuous bounce/complaint telemetry and strict throttling.", "type": "scale", "difficulty": "high", "evidence": ["F4", "F7"] },
+    { "title": "Abuse prevention on a self-serve free tier", "detail": "Free transactional email APIs are prime targets for credential-stuffing phishing and spam bursts, demanding automated content inspection, domain reputation checks and rapid account suspension.", "type": "platform", "difficulty": "high", "evidence": ["F7", "F8"] },
+    { "title": "Cross-client HTML email rendering quirks", "detail": "Gmail, Apple Mail and desktop Outlook each strip different CSS rules; maintaining reliable table-based HTML output across React Email components is an ongoing compatibility grind.", "type": "engineering", "difficulty": "medium", "evidence": ["F5"] }
+  ],
+  "moat": [
+    "Creator stewardship and community mindshare around MIT-licensed React Email",
+    "Curated sending reputation, IP warming and ISP relationships across millions of daily messages",
+    "Polished developer experience, fast SDK ergonomics and frictionless DNS onboarding"
+  ],
+  "platforms": [
+    { "name": "Upstream cloud MTA / AWS SES", "role": "Regional SMTP delivery backbone and bounce/complaint event streams", "risk": "Upstream account-level bounce/complaint thresholds can suspend sending if tenant abuse slips through.", "evidence": ["F4", "F8"] },
+    { "name": "Major mailbox providers (Gmail, Outlook, Yahoo)", "role": "Enforce SPF/DKIM/DMARC, bulk-sender rules and IP/domain reputation filtering", "risk": "Unilateral sender policy changes directly affect customer inbox placement.", "evidence": ["F4"] }
+  ],
+  "stack": [
+    { "layer": "Edge / Web hosting", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on resend.com return server: Vercel, x-vercel-cache: HIT and HSTS.", "evidence": ["F1"] },
+    { "layer": "Web framework", "choice": "Next.js", "label": "observed", "reason": "Response headers on resend.com advertise x-powered-by: Next.js and x-nextjs-prerender: 1.", "evidence": ["F2"] },
+    { "layer": "Template engine", "choice": "React Email (TypeScript / React)", "label": "stated", "reason": "Resend maintains the open-source resend/react-email repository for authoring transactional templates as React components.", "evidence": ["F5"] },
+    { "layer": "Public API & delivery", "choice": "REST API, SMTP interface & signed webhooks", "label": "stated", "reason": "Resend's API and webhook docs detail REST endpoints, SMTP credentials and event webhooks for sent, delivered, bounced and complained states.", "evidence": ["F3", "F6"] },
+    { "layer": "Queues & mail relay", "choice": "AWS SES, managed queues & PostgreSQL", "label": "inferred", "reason": "Multi-region transactional sending, idempotent job queuing and relational domain/log metadata fit Postgres plus AWS SES/MTA workers.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Postal", "url": "https://github.com/postalserver/postal", "license": "MIT", "covers": "Self-hosted incoming and outgoing mail delivery server with HTTP API, SMTP relay, webhooks and message inspection.", "missing": "Managed IP reputation, React Email visual studio and zero-ops cloud scaling.", "selfHostable": true },
+    { "name": "Plunk", "url": "https://github.com/useplunk/plunk", "license": "AGPL-3.0", "covers": "Open-source transactional and event-driven email platform built on top of AWS SES with templates and contacts.", "missing": "Dedicated IP management, broad multi-language SDK polish and large-scale multi-region routing.", "selfHostable": true },
+    { "name": "Listmonk", "url": "https://github.com/knadh/listmonk", "license": "AGPL-3.0", "covers": "High-throughput self-hosted newsletter, subscriber list and transactional email manager in a single Go binary.", "missing": "Developer-first React template workflow, automated DNS verification and managed deliverability ops.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Email templates live in your own React Email codebase and contacts can be extracted via API/CSV, though historical send logs are bounded by plan retention windows.", "evidence": ["F5", "F7", "F9"] },
+    "api": { "status": "yes", "note": "Well-documented REST API, SMTP relay, webhooks and official SDKs cover sending, domains, contacts and broadcasts.", "evidence": ["F3", "F6", "F9"] },
+    "planGated": { "status": "no", "note": "REST API, SMTP access, webhooks and React Email are included on the Free tier; paid tiers scale volume, dedicated IPs and data retention.", "evidence": ["F3", "F7"] },
+    "openFormats": { "status": "yes", "note": "Uses standard SMTP/MIME headers, JSON REST payloads and MIT-licensed React Email components.", "evidence": ["F3", "F5"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 100 },
+    { "name": "React Email", "category": "Email templates", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://resend.com/", "kind": "headers", "title": "Response headers for resend.com", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S2", "url": "https://resend.com/docs/dashboard/contacts/introduction", "kind": "docs", "title": "Resend Contacts & Audiences Documentation", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S3", "url": "https://resend.com/docs/api-reference/introduction", "kind": "api", "title": "Resend API Reference", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S4", "url": "https://resend.com/docs/dashboard/domains/introduction", "kind": "docs", "title": "Resend Domains & DNS Verification", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S5", "url": "https://github.com/resend/react-email", "kind": "repo", "title": "resend/react-email GitHub repository", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S6", "url": "https://resend.com/docs/webhooks/introduction", "kind": "docs", "title": "Resend Webhooks Documentation", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S7", "url": "https://resend.com/pricing", "kind": "pricing", "title": "Resend Pricing", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S8", "url": "https://resend.com/security", "kind": "security", "title": "Resend Security & Compliance", "fetchedAt": "2026-12-03", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Resend serves its web properties on Vercel with HSTS and edge caching enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Resend's web application runs on Next.js with static prerendering headers.", "quote": "x-powered-by: Next.js … x-nextjs-prerender: 1", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Resend provides a documented REST API, SMTP interface and official SDKs for transactional and batch email delivery.", "sourceId": "S3", "label": "stated", "topic": "api" },
+    { "id": "F4", "claim": "Resend requires custom domain DNS verification using DKIM and SPF records to authenticate senders and improve deliverability.", "sourceId": "S4", "label": "stated", "topic": "feature" },
+    { "id": "F5", "claim": "Resend maintains the MIT-licensed React Email library so developers can author and preview email templates in React and TypeScript.", "sourceId": "S5", "label": "stated", "topic": "stack" },
+    { "id": "F6", "claim": "Resend delivers real-time webhook notifications for email lifecycle events including sent, delivered, bounced and complained.", "sourceId": "S6", "label": "stated", "topic": "api" },
+    { "id": "F7", "claim": "Resend offers a free tier with API/SMTP sending and paid tiers that increase monthly email volume, data retention and dedicated IP access.", "sourceId": "S7", "label": "stated", "topic": "pricing" },
+    { "id": "F8", "claim": "Resend publishes security and compliance controls including SOC 2 Type II, encryption and abuse protections across its email platform.", "sourceId": "S8", "label": "stated", "topic": "security" },
+    { "id": "F9", "claim": "Resend manages broadcast contacts and subscription statuses via its dashboard CSV workflows and Contacts REST API.", "sourceId": "S2", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Exact split between AWS SES infrastructure and proprietary SMTP/MTA relays is not publicly detailed.",
+    "Internal anti-spam heuristics and IP-pool allocation algorithms are proprietary."
+  ]
+}

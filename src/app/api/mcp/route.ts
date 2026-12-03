@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
 import { getTeardown, listSummaries } from "@/lib/repo";
 import { checkStack } from "@/lib/stack-detector";
+import { analyzeGitHubRepo } from "@/lib/repo-analyzer";
+import { findArchitecturalTwins } from "@/lib/similarity";
 import { DIFFICULTY_LABELS, lockInScore, overallScore, tierDays } from "@/lib/scoring";
 import { buildAgentsMd } from "@/lib/kickoff";
+import type { Teardown } from "@/lib/schema";
 
 /**
  * Streamable HTTP JSON-RPC 2.0 MCP endpoint for AI agents (Claude Code, Cursor, Antigravity).
- * Implements initialize, tools/list, tools/call, and ping so any MCP HTTP client can connect directly.
+ * Exposes 7 engineering tools over standard JSON-RPC 2.0.
  */
 
 const TOOLS = [
@@ -44,6 +48,18 @@ const TOOLS = [
     },
   },
   {
+    name: "find_architectural_twins",
+    description: "Find products with the highest structural & engineering overlap to a given teardown slug across complexity dimensions, stack layers, and bottlenecks.",
+    inputSchema: {
+      type: "object",
+      required: ["slug"],
+      properties: {
+        slug: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 8, default: 3 },
+      },
+    },
+  },
+  {
     name: "get_agents_md",
     description: "Generate a tailored AGENTS.md starter plan & task breakdown for building an original MVP inspired by a product.",
     inputSchema: {
@@ -63,6 +79,15 @@ const TOOLS = [
       type: "object",
       required: ["url"],
       properties: { url: { type: "string", description: "Public website URL or hostname" } },
+    },
+  },
+  {
+    name: "analyze_github_repo",
+    description: "Analyze any public GitHub repository (owner/repo or URL) and compute a 0–100 Fork-Readiness score across license, commit velocity, bus factor, adoption, and maintenance hygiene.",
+    inputSchema: {
+      type: "object",
+      required: ["repo"],
+      properties: { repo: { type: "string", description: "GitHub repository URL or owner/repo (e.g. 'calcom/cal.com')" } },
     },
   },
 ];
@@ -104,6 +129,16 @@ async function callTool(name: string, args: Record<string, unknown>) {
       b: { slug: b.slug, name: b.name, score: overallScore(b), mvpDays: tierDays(b, "mvp"), portability: lockInScore(b), dimensions: b.dimensions, verdict: b.verdict.headline },
     };
   }
+  if (name === "find_architectural_twins") {
+    const slug = String(args.slug || "").toLowerCase();
+    const limit = typeof args.limit === "number" ? Math.max(1, Math.min(8, args.limit)) : 3;
+    const c = await db();
+    const rows = await c.execute("SELECT data FROM teardowns");
+    const all = rows.rows.map((r) => JSON.parse(String(r.data)) as Teardown);
+    const target = all.find((x) => x.slug === slug);
+    if (!target) throw new Error(`Teardown "${slug}" not found`);
+    return { slug, twins: findArchitecturalTwins(target, all, limit) };
+  }
   if (name === "get_agents_md") {
     const t = await getTeardown(String(args.slug || "").toLowerCase());
     if (!t) throw new Error(`Teardown "${args.slug}" not found`);
@@ -114,13 +149,16 @@ async function callTool(name: string, args: Record<string, unknown>) {
   if (name === "check_website_stack") {
     return await checkStack(String(args.url || ""));
   }
+  if (name === "analyze_github_repo") {
+    return await analyzeGitHubRepo(String(args.repo || ""));
+  }
   throw new Error(`Unknown tool: ${name}`);
 }
 
 export async function GET() {
   return NextResponse.json({
     name: "rebuildable-mcp",
-    version: "1.0.0",
+    version: "1.1.0",
     protocolVersion: "2024-11-05",
     transport: "http-jsonrpc",
     endpoint: "/api/mcp",
@@ -142,7 +180,7 @@ export async function POST(req: NextRequest) {
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "rebuildable", version: "1.0.0" },
+        serverInfo: { name: "rebuildable", version: "1.1.0" },
       },
     });
   }

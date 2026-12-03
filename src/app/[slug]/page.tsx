@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
 import { calibration, getTeardown, incrementViews, listBuildLogs, listSummaries, listVersions } from "@/lib/repo";
-import { DIMENSIONS } from "@/lib/schema";
+import { DIMENSIONS, type Teardown } from "@/lib/schema";
 import {
   DIFFICULTY_LABELS,
   fmtRange,
@@ -14,6 +15,8 @@ import {
   scoreExplanation,
   tierDays,
 } from "@/lib/scoring";
+import { findArchitecturalTwins } from "@/lib/similarity";
+import { parseGitHubRepo } from "@/lib/repo-analyzer";
 import { APPROACH_LABEL, SITE, categorySlug, fmtDate } from "@/lib/site";
 import { buildAgentsMd, buildKickoffPrompt } from "@/lib/kickoff";
 import { ArchitectureGraph } from "@/components/ArchitectureGraph";
@@ -44,12 +47,17 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
 
   incrementViews(slug).catch(() => {});
 
-  const [versions, logs, cal, allSummaries] = await Promise.all([
+  const c = await db();
+  const [versions, logs, cal, allSummaries, allRows] = await Promise.all([
     listVersions(slug),
     listBuildLogs(slug),
     calibration(slug),
     listSummaries(),
+    c.execute("SELECT data FROM teardowns"),
   ]);
+
+  const allTeardowns = allRows.rows.map((r) => JSON.parse(String(r.data)) as Teardown);
+  const twins = findArchitecturalTwins(t, allTeardowns, 3);
 
   const score = overallScore(t);
   const coreDays = tierDays(t, "core");
@@ -113,6 +121,7 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
               <a href="#bottlenecks">Bottlenecks</a>
               <a href="#architecture">Architecture</a>
               <a href="#alternatives">Open source</a>
+              <a href="#twins">Architectural twins</a>
               <a href="#portability">Portability</a>
               <a href="#kickoff">AGENTS.md</a>
               <a href="#evidence">Evidence ({t.facts.length})</a>
@@ -120,7 +129,7 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
             </aside>
 
             <div className="stack" style={{ "--gap": "44px", minWidth: 0 } as React.CSSProperties}>
-              {/* Header + Summary strip (flush on page, zero nested card boxes) */}
+              {/* Header + Summary strip */}
               <header id="verdict">
                 <div className="row" style={{ gap: 14, alignItems: "center", marginBottom: 12 }}>
                   <MonoLogo name={t.name} size={44} />
@@ -260,16 +269,16 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
                 )}
               </section>
 
-              {/* Architecture */}
+              {/* Architecture + Interactive Failure-Mode Simulator */}
               <section id="architecture">
                 <div className="section-head">
-                  <h2 className="h2">Architecture &amp; stack signals</h2>
-                  <span className="tiny faint">Select a layer to inspect evidence</span>
+                  <h2 className="h2">Architecture &amp; failure-mode simulator</h2>
+                  <span className="tiny faint">Toggle stress scenarios to inspect layer bottlenecks</span>
                 </div>
                 <ArchitectureGraph teardown={t} />
               </section>
 
-              {/* Open-source alternatives */}
+              {/* Open-source alternatives with 1-click Fork-Readiness analyzer */}
               <section id="alternatives">
                 <div className="section-head">
                   <h2 className="h2">Open-source alternatives</h2>
@@ -289,22 +298,68 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
                         </tr>
                       </thead>
                       <tbody>
-                        {t.alternatives.map((a) => (
-                          <tr key={a.name}>
-                            <td style={{ whiteSpace: "nowrap" }}>
-                              <a href={a.url} target="_blank" rel="noopener noreferrer" className="link"><strong>{a.name} ↗</strong></a>
-                              {a.selfHostable && <div className="tiny faint">Self-hostable</div>}
-                            </td>
-                            <td className="mono tiny">{a.license}</td>
-                            <td>{a.covers}</td>
-                            <td>{a.missing}</td>
-                          </tr>
-                        ))}
+                        {t.alternatives.map((a) => {
+                          const gh = parseGitHubRepo(a.url);
+                          return (
+                            <tr key={a.name}>
+                              <td style={{ whiteSpace: "nowrap" }}>
+                                <a href={a.url} target="_blank" rel="noopener noreferrer" className="link"><strong>{a.name} ↗</strong></a>
+                                {gh && (
+                                  <div style={{ marginTop: 4 }}>
+                                    <Link href={`/tools/fork-readiness?repo=${encodeURIComponent(`${gh.owner}/${gh.repo}`)}`} className="tiny link">
+                                      Audit fork-readiness →
+                                    </Link>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="mono tiny">{a.license}</td>
+                              <td>{a.covers}</td>
+                              <td>{a.missing}</td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 )}
               </section>
+
+              {/* Architectural Twins */}
+              {twins.length > 0 && (
+                <section id="twins">
+                  <div className="section-head">
+                    <h2 className="h2">Architectural twins</h2>
+                    <span className="tiny faint">Highest structural overlap across 7 axes, stack &amp; bottlenecks</span>
+                  </div>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Product</th>
+                          <th>Overlap</th>
+                          <th>Shared engineering pattern</th>
+                          <th style={{ textAlign: "right" }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {twins.map((tw) => (
+                          <tr key={tw.slug}>
+                            <td style={{ whiteSpace: "nowrap" }}>
+                              <Link href={`/${tw.slug}`} className="link"><strong>{tw.name}</strong></Link>
+                              <div className="tiny faint">{tw.category} · <DScore score={tw.score} /></div>
+                            </td>
+                            <td className="num" style={{ whiteSpace: "nowrap", color: "var(--ink)" }}>{tw.similarityPct}%</td>
+                            <td className="small">{tw.sharedPattern}</td>
+                            <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                              <Link href={`/compare/${t.slug}-vs-${tw.slug}`} className="tiny link">Compare →</Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
 
               {/* Portability */}
               <section id="portability">
@@ -413,7 +468,6 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
 
                 <BuildLogForm products={[{ slug: t.slug, name: t.name }]} defaultSlug={t.slug} />
 
-                {/* Compact footer utilities: Badge, Compare peers, Version history */}
                 <div className="grid c2" style={{ marginTop: 28, paddingTop: 24, borderTop: "1px solid var(--line)" }}>
                   <div className="stack" style={{ "--gap": "10px" } as React.CSSProperties}>
                     <div className="tiny faint">Embed SVG badge</div>

@@ -1,0 +1,883 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-03T09:56:08.759Z",
+  "catalog": {
+    "totalTeardowns": 20,
+    "schemaPassCount": 20,
+    "schemaPassRate": 100,
+    "avgGroundedPct": 100,
+    "totalFacts": 153,
+    "groundedFacts": 153,
+    "totalSources": 133,
+    "totalDanglingRefs": 0,
+    "maxScoreVariance": 0,
+    "tierMonotonicCount": 20,
+    "tierMonotonicRate": 100,
+    "scoreSpread": {
+      "min": 2,
+      "max": 5,
+      "distinctScores": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "histogram": {
+        "1": 0,
+        "2": 2,
+        "3": 5,
+        "4": 9,
+        "5": 4
+      }
+    },
+    "portabilitySpread": {
+      "min": 2.5,
+      "max": 10,
+      "scoredCount": 20,
+      "unscoredCount": 0
+    },
+    "results": [
+      {
+        "slug": "airtable",
+        "name": "Airtable",
+        "category": "Productivity",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 69,
+        "coreDays": [
+          25,
+          47
+        ],
+        "mvpDays": [
+          46,
+          84
+        ],
+        "parityDays": [
+          68,
+          124
+        ],
+        "portabilityScore": 6.5,
+        "factCount": 8,
+        "sourceCount": 7,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "calendly",
+        "name": "Calendly",
+        "category": "Productivity",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 3,
+        "difficultyIndex": 57,
+        "coreDays": [
+          14,
+          25
+        ],
+        "mvpDays": [
+          26,
+          47
+        ],
+        "parityDays": [
+          42,
+          76
+        ],
+        "portabilityScore": 7,
+        "factCount": 10,
+        "sourceCount": 3,
+        "groundedFacts": 10,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "discord",
+        "name": "Discord",
+        "category": "Communication",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 5,
+        "difficultyIndex": 90,
+        "coreDays": [
+          34,
+          63
+        ],
+        "mvpDays": [
+          50,
+          93
+        ],
+        "parityDays": [
+          93,
+          178
+        ],
+        "portabilityScore": 2.5,
+        "factCount": 6,
+        "sourceCount": 6,
+        "groundedFacts": 6,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "dropbox",
+        "name": "Dropbox",
+        "category": "Storage",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 5,
+        "difficultyIndex": 88,
+        "coreDays": [
+          24,
+          46
+        ],
+        "mvpDays": [
+          51,
+          98
+        ],
+        "parityDays": [
+          91,
+          174
+        ],
+        "portabilityScore": 9.5,
+        "factCount": 8,
+        "sourceCount": 7,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "excalidraw",
+        "name": "Excalidraw",
+        "category": "Design",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 3,
+        "difficultyIndex": 55,
+        "coreDays": [
+          20,
+          38
+        ],
+        "mvpDays": [
+          31,
+          59
+        ],
+        "parityDays": [
+          45,
+          85
+        ],
+        "portabilityScore": 10,
+        "factCount": 5,
+        "sourceCount": 5,
+        "groundedFacts": 5,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "figma",
+        "name": "Figma",
+        "category": "Design",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 5,
+        "difficultyIndex": 90,
+        "coreDays": [
+          40,
+          74
+        ],
+        "mvpDays": [
+          73,
+          134
+        ],
+        "parityDays": [
+          107,
+          194
+        ],
+        "portabilityScore": 3.5,
+        "factCount": 9,
+        "sourceCount": 9,
+        "groundedFacts": 9,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "linear",
+        "name": "Linear",
+        "category": "Productivity",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 3,
+        "difficultyIndex": 57,
+        "coreDays": [
+          20,
+          37
+        ],
+        "mvpDays": [
+          33,
+          60
+        ],
+        "parityDays": [
+          46,
+          84
+        ],
+        "portabilityScore": 8,
+        "factCount": 7,
+        "sourceCount": 6,
+        "groundedFacts": 7,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "loom",
+        "name": "Loom",
+        "category": "Video",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 3,
+        "difficultyIndex": 59,
+        "coreDays": [
+          17,
+          30
+        ],
+        "mvpDays": [
+          28,
+          52
+        ],
+        "parityDays": [
+          51,
+          94
+        ],
+        "portabilityScore": 4.5,
+        "factCount": 7,
+        "sourceCount": 7,
+        "groundedFacts": 7,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "notion",
+        "name": "Notion",
+        "category": "Productivity",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 86,
+        "coreDays": [
+          28,
+          50
+        ],
+        "mvpDays": [
+          51,
+          91
+        ],
+        "parityDays": [
+          78,
+          140
+        ],
+        "portabilityScore": 6.5,
+        "factCount": 9,
+        "sourceCount": 7,
+        "groundedFacts": 9,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "plausible",
+        "name": "Plausible Analytics",
+        "category": "Analytics",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 2,
+        "difficultyIndex": 23,
+        "coreDays": [
+          10,
+          18
+        ],
+        "mvpDays": [
+          19,
+          33
+        ],
+        "parityDays": [
+          27,
+          48
+        ],
+        "portabilityScore": 10,
+        "factCount": 6,
+        "sourceCount": 5,
+        "groundedFacts": 6,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "posthog",
+        "name": "PostHog",
+        "category": "Analytics",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 65,
+        "coreDays": [
+          24,
+          44
+        ],
+        "mvpDays": [
+          44,
+          81
+        ],
+        "parityDays": [
+          68,
+          125
+        ],
+        "portabilityScore": 10,
+        "factCount": 7,
+        "sourceCount": 7,
+        "groundedFacts": 7,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "raycast",
+        "name": "Raycast",
+        "category": "Productivity",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 63,
+        "coreDays": [
+          30,
+          55
+        ],
+        "mvpDays": [
+          46,
+          85
+        ],
+        "parityDays": [
+          75,
+          140
+        ],
+        "portabilityScore": 5,
+        "factCount": 9,
+        "sourceCount": 8,
+        "groundedFacts": 9,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "resend",
+        "name": "Resend",
+        "category": "Developer Tools",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 3,
+        "difficultyIndex": 59,
+        "coreDays": [
+          14,
+          27
+        ],
+        "mvpDays": [
+          25,
+          48
+        ],
+        "parityDays": [
+          43,
+          84
+        ],
+        "portabilityScore": 8,
+        "factCount": 9,
+        "sourceCount": 8,
+        "groundedFacts": 9,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "slack",
+        "name": "Slack",
+        "category": "Communication",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 84,
+        "coreDays": [
+          23,
+          40
+        ],
+        "mvpDays": [
+          42,
+          74
+        ],
+        "parityDays": [
+          61,
+          109
+        ],
+        "portabilityScore": 6,
+        "factCount": 8,
+        "sourceCount": 7,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "stripe",
+        "name": "Stripe",
+        "category": "Finance",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 5,
+        "difficultyIndex": 94,
+        "coreDays": [
+          29,
+          54
+        ],
+        "mvpDays": [
+          50,
+          91
+        ],
+        "parityDays": [
+          150,
+          284
+        ],
+        "portabilityScore": 7.5,
+        "factCount": 8,
+        "sourceCount": 8,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "supabase",
+        "name": "Supabase",
+        "category": "Developer Tools",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 82,
+        "coreDays": [
+          15,
+          28
+        ],
+        "mvpDays": [
+          42,
+          78
+        ],
+        "parityDays": [
+          74,
+          136
+        ],
+        "portabilityScore": 10,
+        "factCount": 8,
+        "sourceCount": 8,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "typeform",
+        "name": "Typeform",
+        "category": "Forms",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 2,
+        "difficultyIndex": 36,
+        "coreDays": [
+          12,
+          22
+        ],
+        "mvpDays": [
+          25,
+          46
+        ],
+        "parityDays": [
+          33,
+          62
+        ],
+        "portabilityScore": 7.5,
+        "factCount": 6,
+        "sourceCount": 6,
+        "groundedFacts": 6,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "vercel",
+        "name": "Vercel",
+        "category": "Developer Tools",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 80,
+        "coreDays": [
+          21,
+          38
+        ],
+        "mvpDays": [
+          40,
+          73
+        ],
+        "parityDays": [
+          65,
+          119
+        ],
+        "portabilityScore": 7.5,
+        "factCount": 8,
+        "sourceCount": 7,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "webflow",
+        "name": "Webflow",
+        "category": "Website Builders",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 80,
+        "coreDays": [
+          32,
+          59
+        ],
+        "mvpDays": [
+          50,
+          92
+        ],
+        "parityDays": [
+          75,
+          138
+        ],
+        "portabilityScore": 6,
+        "factCount": 8,
+        "sourceCount": 7,
+        "groundedFacts": 8,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      },
+      {
+        "slug": "zapier",
+        "name": "Zapier",
+        "category": "Automation",
+        "mode": "curated",
+        "schemaValid": true,
+        "schemaErrors": [],
+        "score": 4,
+        "difficultyIndex": 78,
+        "coreDays": [
+          23,
+          44
+        ],
+        "mvpDays": [
+          41,
+          77
+        ],
+        "parityDays": [
+          67,
+          125
+        ],
+        "portabilityScore": 4.5,
+        "factCount": 7,
+        "sourceCount": 5,
+        "groundedFacts": 7,
+        "groundedPct": 100,
+        "danglingFactRefs": [],
+        "danglingSourceRefs": [],
+        "danglingRefCount": 0,
+        "scoreVariance": 0,
+        "deterministicStable": true,
+        "tierMonotonic": true,
+        "passed": true
+      }
+    ]
+  },
+  "groundingStress": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "passRate": 100,
+    "precision": 100,
+    "recall": 100,
+    "catchRate": 100,
+    "truePositives": 4,
+    "falsePositives": 0,
+    "trueNegatives": 4,
+    "falseNegatives": 0,
+    "cases": [
+      {
+        "id": "verbatim-quote-pass",
+        "name": "Verbatim quote pass",
+        "scenario": "Observed fact cites S1 with exact HTTP header quote",
+        "isAdversarial": false,
+        "expectedAction": "keep",
+        "actualAction": "keep",
+        "overlapRatio": 1,
+        "passed": true,
+        "detail": "Verified against S1 with 100% token overlap."
+      },
+      {
+        "id": "fabricated-quote-catch",
+        "name": "Fabricated quote catch",
+        "scenario": "Stated fact cites S2 but hallucinates an unrelated Rust/ClickHouse quote",
+        "isAdversarial": true,
+        "expectedAction": "downgrade",
+        "actualAction": "downgrade",
+        "overlapRatio": 0,
+        "passed": true,
+        "detail": "Token overlap 0% below 45% threshold; downgraded to inferred."
+      },
+      {
+        "id": "missing-source-catch",
+        "name": "Missing sourceId catch",
+        "scenario": "Stated fact cites non-existent source S99 absent from fetched corpus",
+        "isAdversarial": true,
+        "expectedAction": "downgrade",
+        "actualAction": "downgrade",
+        "overlapRatio": 0,
+        "passed": true,
+        "detail": "Source S99 missing from fetched corpus; downgraded to inferred."
+      },
+      {
+        "id": "partial-paraphrase-boundary",
+        "name": "Partial paraphrase boundary",
+        "scenario": "Lightly paraphrased snippet from S2 above the 45% token-overlap threshold",
+        "isAdversarial": false,
+        "expectedAction": "keep",
+        "actualAction": "keep",
+        "overlapRatio": 0.667,
+        "passed": true,
+        "detail": "Verified against S2 with 67% token overlap."
+      },
+      {
+        "id": "negation-handling",
+        "name": "Negation polarity flip catch",
+        "scenario": "Quote strips 'not'/'no' from S3 to invert meaning despite high token overlap",
+        "isAdversarial": true,
+        "expectedAction": "downgrade",
+        "actualAction": "downgrade",
+        "overlapRatio": 0.9,
+        "passed": true,
+        "detail": "Negation polarity mismatch despite 90% token overlap; downgraded to inferred."
+      },
+      {
+        "id": "dangling-fact-ref-catch",
+        "name": "Dangling fact ref catch",
+        "scenario": "Dimension evidence array references non-existent fact ID F99",
+        "isAdversarial": true,
+        "expectedAction": "strip_ref",
+        "actualAction": "strip_ref",
+        "overlapRatio": null,
+        "passed": true,
+        "detail": "Stripped dangling fact reference(s): F99"
+      },
+      {
+        "id": "inferred-passthrough",
+        "name": "Inferred passthrough",
+        "scenario": "Fact already labelled inferred without sourceId stays untouched",
+        "isAdversarial": false,
+        "expectedAction": "passthrough",
+        "actualAction": "passthrough",
+        "overlapRatio": null,
+        "passed": true,
+        "detail": "Already labelled inferred; passed through untouched."
+      },
+      {
+        "id": "empty-quote-fallback",
+        "name": "Empty quote fallback",
+        "scenario": "Observed metadata fact has valid S4 sourceId and empty quote string",
+        "isAdversarial": false,
+        "expectedAction": "fallback_keep",
+        "actualAction": "fallback_keep",
+        "overlapRatio": null,
+        "passed": true,
+        "detail": "Valid source S4 with no verbatim quote; preserved via source-level fallback."
+      }
+    ]
+  },
+  "modelBenchmarks": [
+    {
+      "provider": "google",
+      "modelId": "gemini-2.5-flash",
+      "label": "Gemini 2.5 Flash",
+      "source": "reference",
+      "inputTokensPerTeardown": 8500,
+      "outputTokensPerTeardown": 3200,
+      "inputPricePer1MUsd": 0.3,
+      "outputPricePer1MUsd": 2.5,
+      "estimatedCostUsd": 0.0106,
+      "typicalLatencySec": 4.8,
+      "schemaCompliancePct": 100,
+      "notes": "Default production provider; lowest latency on strict Zod structured output."
+    },
+    {
+      "provider": "anthropic",
+      "modelId": "claude-sonnet-4-5",
+      "label": "Claude Sonnet 4.5",
+      "source": "reference",
+      "inputTokensPerTeardown": 8500,
+      "outputTokensPerTeardown": 3200,
+      "inputPricePer1MUsd": 3,
+      "outputPricePer1MUsd": 15,
+      "estimatedCostUsd": 0.0735,
+      "typicalLatencySec": 9.2,
+      "schemaCompliancePct": 100,
+      "notes": "Deepest architecture & hard-problem reasoning; highest per-teardown token spend."
+    },
+    {
+      "provider": "openai",
+      "modelId": "gpt-4o-mini",
+      "label": "GPT-4o mini",
+      "source": "reference",
+      "inputTokensPerTeardown": 8500,
+      "outputTokensPerTeardown": 3200,
+      "inputPricePer1MUsd": 0.15,
+      "outputPricePer1MUsd": 0.6,
+      "estimatedCostUsd": 0.0032,
+      "typicalLatencySec": 6.4,
+      "schemaCompliancePct": 99,
+      "notes": "Lowest-cost LLM option for high-volume catalog refreshes with strict JSON schema."
+    },
+    {
+      "provider": "heuristic",
+      "modelId": "heuristic-v1",
+      "label": "Heuristic baseline",
+      "source": "reference",
+      "inputTokensPerTeardown": 0,
+      "outputTokensPerTeardown": 0,
+      "inputPricePer1MUsd": 0,
+      "outputPricePer1MUsd": 0,
+      "estimatedCostUsd": 0,
+      "typicalLatencySec": 1.4,
+      "schemaCompliancePct": 100,
+      "notes": "Zero-key deterministic fallback from live headers, DNS, tech signatures & regex cues."
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "slug": "webflow",
+  "name": "Webflow",
+  "domain": "webflow.com",
+  "url": "https://webflow.com",
+  "category": "Website Builders",
+  "tagline": "Visual web design IDE, structured CMS and managed global hosting platform that compiles browser-edited layouts directly into production HTML, CSS and JavaScript.",
+  "researchedAt": "2026-12-03",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork Webstudio, pair with headless CMS",
+    "rationale": "Webflow's real difficulty is not hosting static marketing sites—it is building a rock-solid browser IDE for the full CSS box model, Grid/Flexbox cascade, responsive breakpoints, reusable component overrides, CMS template bindings and keyframe interactions without generating brittle markup. Forking an open-source visual CSS builder like Webstudio or Plasmic and deploying to Cloudflare Pages/Vercel captures most of the value without years of editor engineering.",
+    "bestFor": "Agencies and SaaS teams wanting an open-source visual site builder with full CSS control, clean React/HTML output and self-hosted or headless-CMS deployment.",
+    "notFor": "Building a general-purpose visual CSS IDE plus multi-tenant CMS hosting platform from scratch against Webflow's decade of designer tooling."
+  },
+  "dimensions": {
+    "data": { "score": 3, "reason": "Hierarchical DOM/component trees, cascading CSS class/variable sheets, relational CMS collections, localization tables, media assets and versioned site snapshots.", "evidence": ["F3", "F4"] },
+    "integrations": { "score": 3, "reason": "REST Data API v2, webhooks, Designer Extensions API, form handlers and an ecosystem of marketing/analytics apps.", "evidence": ["F5"] },
+    "realtime": { "score": 3, "reason": "Instant live CSS preview inside the Designer canvas, collaborative commenting/editing handoffs and rapid surrogate-key CDN cache invalidation on publish.", "evidence": ["F2", "F3", "F6"] },
+    "compliance": { "score": 3, "reason": "Enterprise SOC 2/ISO compliance, SAML SSO, custom-domain TLS management, GDPR controls and hosted form spam/abuse mitigation.", "evidence": ["F6", "F7"] },
+    "domain": { "score": 4, "reason": "Compiling an interactive DOM tree, multi-breakpoint CSS cascade, reusable component slots, dynamic CMS collections and scroll/click animation graphs into clean static output.", "evidence": ["F3", "F4"] },
+    "frontend": { "score": 5, "reason": "Full in-browser visual CSS/HTML IDE with Flexbox/Grid manipulators, class combo-state inspector, responsive viewport scrubbing, CMS inline editing and timeline interactions.", "evidence": ["F3"] },
+    "infra": { "score": 4, "reason": "Multi-tenant static site publishing pipeline, automated TLS for custom domains, AWS S3/Lambda/CloudFront origins and Cloudflare/Fastly edge caching with surrogate-key purges.", "evidence": ["F1", "F2", "F6"] }
+  },
+  "coreScope": "Browser visual canvas mapping elements directly to semantic HTML and CSS classes (Flexbox/Grid/typography/breakpoints), asset uploads and static HTML/CSS publishing to a CDN.",
+  "mvpScope": "Reusable components with prop overrides, structured CMS collections with dynamic template pages, staging vs production publishing, custom-domain TLS, form capture and REST CMS API.",
+  "biggestUncertainty": "Keeping the visual CSS editor faithful to modern CSS specs (Grid, variables, container queries, pseudo-states) without creating an unusable inspector UI or bloated generated stylesheets.",
+  "components": [
+    { "id": "dom-tree-canvas", "name": "Visual DOM canvas & element navigator", "description": "Sandboxed iframe design viewport with drag-and-drop insertion, hover outlines, inline text editing and semantic tag hierarchy.", "tier": "core", "days": [8, 15], "risk": "high" },
+    { "id": "css-style-inspector", "name": "CSS cascade, class & breakpoint inspector", "description": "Visual controls for Flexbox, Grid, box model, typography, combo classes, pseudo-states (:hover/:focus) and responsive media queries.", "tier": "core", "days": [10, 18], "risk": "high" },
+    { "id": "static-compiler", "name": "Clean HTML/CSS/JS publisher & asset pipeline", "description": "Compile site AST into minified semantic HTML, deduplicated CSS, responsive image variants and versioned immutable snapshots.", "tier": "core", "days": [5, 10], "risk": "medium" },
+    { "id": "edge-hosting-tls", "name": "Custom-domain CDN hosting & automated TLS", "description": "Staged preview subdomains, ACME TLS provisioning, surrogate-key cache purges and global CDN routing.", "tier": "core", "days": [5, 9], "risk": "medium" },
+    { "id": "cms-collections", "name": "Structured CMS collections & dynamic pages", "description": "User-defined schemas (rich text, references, slugs), filtered collection lists, template page bindings and CSV import/export.", "tier": "mvp", "days": [7, 13], "risk": "medium" },
+    { "id": "components-variables", "name": "Reusable components, slots & design tokens", "description": "Component definitions with instance property overrides, nested slots and CSS custom-property variables.", "tier": "mvp", "days": [6, 11], "risk": "high" },
+    { "id": "forms-seo-api", "name": "Form capture, SEO controls & REST Data API", "description": "Hosted form submission storage/spam filtering, sitemaps/redirects/meta tags, webhooks and public CMS REST API.", "tier": "mvp", "days": [5, 9], "risk": "low" },
+    { "id": "interactions-motion", "name": "Visual scroll & trigger animation builder", "description": "Keyframe timeline UI for page-load, scroll-scrub and click interactions compiled to a lightweight runtime.", "tier": "parity", "days": [10, 18], "risk": "high" },
+    { "id": "localization-collab", "name": "Multi-locale sites, branching & team approvals", "description": "Per-locale content/style overrides, page branching, visual diff review and role-based publishing workflows.", "tier": "parity", "days": [8, 15], "risk": "medium" },
+    { "id": "enterprise-sso-apps", "name": "Designer Extensions SDK, SAML SSO & audit logs", "description": "Sandboxed third-party app extensions inside the editor, enterprise SSO, reverse-proxy hosting and SLA controls.", "tier": "parity", "days": [7, 13], "risk": "medium" }
+  ],
+  "foundationDays": [4, 7],
+  "hardProblems": [
+    { "title": "Representing the full CSS cascade and layout spec visually", "detail": "CSS has subtle inheritance, specificity, Flexbox/Grid sizing and responsive override rules; making all of it directly manipulable in a live iframe without desyncing the AST is years of edge-case polish.", "type": "engineering", "difficulty": "extreme", "evidence": ["F3"] },
+    { "title": "Instant multi-tenant publishing and fine-grained CDN invalidation", "detail": "When a customer edits one CMS item referenced across 500 pages, rebuilding affected routes and purging exact surrogate keys globally without stale pages or build queues stalling requires careful dependency tracking.", "type": "scale", "difficulty": "high", "evidence": ["F2", "F4", "F6"] },
+    { "title": "Exportability vs proprietary runtime coupling", "detail": "Static HTML/CSS exports cleanly, but CMS bindings, forms, localization and visual interactions tightly couple sites to Webflow's hosted runtime.", "type": "engineering", "difficulty": "high", "evidence": ["F4", "F8"] }
+  ],
+  "moat": [
+    "Deep agency and freelance designer ecosystem trained on Webflow's visual CSS mental model",
+    "Tight end-to-end integration of visual design, structured CMS, localization and turnkey CDN hosting",
+    "Large template marketplace and Webflow University education funnel"
+  ],
+  "platforms": [
+    { "name": "Cloudflare & Fastly CDN", "role": "Global edge caching, DDoS mitigation and surrogate-key invalidation for hosted customer sites", "risk": "Egress bandwidth costs and multi-tenant abuse/phishing takedowns across hosted domains.", "evidence": ["F1", "F2", "F6"] },
+    { "name": "AWS (S3, Lambda, CloudFront)", "role": "Origin compute, published site snapshots and media asset delivery", "risk": "Standard cloud hosting cost scaling across high-traffic hosted sites.", "evidence": ["F2", "F6"] }
+  ],
+  "stack": [
+    { "layer": "Edge CDN & WAF", "choice": "Cloudflare with HTTP/3 and HSTS preload", "label": "observed", "reason": "Response headers on webflow.com show cf-ray, cf-cache-status: HIT, alt-svc: h3 and strict-transport-security: max-age=31536000; preload.", "evidence": ["F1"] },
+    { "layer": "Origin & cache invalidation", "choice": "AWS Lambda (us-east-1) & surrogate-key CDN caching", "label": "observed", "reason": "Response headers on webflow.com expose x-wf-region: us-east-1, x-lambda-id, surrogate-control and surrogate-key headers.", "evidence": ["F2"] },
+    { "layer": "Visual IDE & CMS", "choice": "Browser-based HTML/CSS Designer & structured CMS", "label": "stated", "reason": "Webflow's product docs detail its visual CSS/HTML Designer and relational CMS collections compiling to hosted pages.", "evidence": ["F3", "F4"] },
+    { "layer": "Public API", "choice": "REST Data API v2, Webhooks & Designer API", "label": "stated", "reason": "Webflow's developer docs publish REST endpoints for sites, pages, assets and CMS collections plus Designer Extensions.", "evidence": ["F5"] },
+    { "layer": "Designer client & storage", "choice": "React/TypeScript editor client & distributed document/asset stores", "label": "inferred", "reason": "Complex browser-based AST state management and versioned site documents align with React/TypeScript plus S3-backed snapshots.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Webstudio", "url": "https://github.com/webstudio-is/webstudio", "license": "AGPL-3.0", "covers": "Open-source visual CSS website builder supporting full CSS properties, headless CMS connections and export/self-hosting anywhere.", "missing": "Webflow's mature enterprise localization, built-in CMS hosting polish and large agency template marketplace.", "selfHostable": true },
+    { "name": "Plasmic", "url": "https://github.com/plasmicapp/plasmic", "license": "MIT", "covers": "Visual page and component builder that integrates directly with React/Next.js codebases and headless CMS backends.", "missing": "Turnkey all-in-one managed hosting and non-developer agency handoff simplicity.", "selfHostable": true },
+    { "name": "GrapesJS", "url": "https://github.com/GrapesJS/grapesjs", "license": "BSD-3-Clause", "covers": "Embeddable open-source web builder framework for building visual HTML/CSS page and template editors.", "missing": "Out-of-the-box CMS, team workspaces, interactions timeline and edge publishing platform.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Paid Workspace plans allow static HTML/CSS/JS/asset ZIP export and CMS CSV export, but dynamic CMS templates, forms and e-commerce do not export as a runnable dynamic app.", "evidence": ["F4", "F8"] },
+    "api": { "status": "yes", "note": "Documented REST Data API v2 and webhooks cover CMS collections, items, pages, sites and assets.", "evidence": ["F5"] },
+    "planGated": { "status": "yes", "note": "Code export requires a paid Workspace plan, and higher CMS/API quotas, localization and SAML SSO are gated to higher tiers.", "evidence": ["F7", "F8"] },
+    "openFormats": { "status": "partial", "note": "Static exports use standard HTML, CSS and JS and CMS rows export as CSV, though Webflow interaction scripts and CMS bindings require manual migration.", "evidence": ["F4", "F8"] }
+  },
+  "detectedTech": [
+    { "name": "Cloudflare", "category": "CDN", "confidence": 100 },
+    { "name": "AWS Lambda", "category": "Compute", "confidence": 95 },
+    { "name": "AWS S3 / CloudFront", "category": "Asset delivery", "confidence": 90 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://webflow.com/", "kind": "headers", "title": "Response headers for webflow.com", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S2", "url": "https://webflow.com/feature/design", "kind": "homepage", "title": "Webflow Visual Designer Overview", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S3", "url": "https://webflow.com/feature/cms", "kind": "homepage", "title": "Webflow CMS Overview", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S4", "url": "https://developers.webflow.com/data/reference/rest-introduction", "kind": "api", "title": "Webflow Data API v2 REST Reference", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S5", "url": "https://webflow.com/hosting", "kind": "homepage", "title": "Webflow Managed Hosting & Global CDN", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S6", "url": "https://webflow.com/security", "kind": "security", "title": "Webflow Security & Compliance", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S7", "url": "https://webflow.com/pricing", "kind": "pricing", "title": "Webflow Site & Workspace Pricing", "fetchedAt": "2026-12-03", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Webflow serves traffic through Cloudflare with HTTP/3 and HSTS preload enabled.", "quote": "cf-ray: …-IAD … cf-cache-status: HIT … strict-transport-security: max-age=31536000; preload … alt-svc: h3=\":443\"; ma=86400", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Response headers on webflow.com reveal us-east-1 Lambda-backed origin routing and surrogate-key edge caching.", "quote": "x-wf-region: us-east-1 … x-lambda-id: … surrogate-control: max-age=432000 … surrogate-key: …", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Webflow's Designer provides a visual canvas that maps directly to HTML structure, CSS Flexbox/Grid layouts, responsive breakpoints and interactions.", "sourceId": "S2", "label": "stated", "topic": "feature" },
+    { "id": "F4", "claim": "Webflow CMS lets teams model structured collections, bind them to dynamic template pages and export collection data as CSV.", "sourceId": "S3", "label": "stated", "topic": "feature" },
+    { "id": "F5", "claim": "Webflow exposes a documented REST Data API v2 and webhooks for programmatically managing sites, pages, assets and CMS collections.", "sourceId": "S4", "label": "stated", "topic": "api" },
+    { "id": "F6", "claim": "Webflow Hosting pairs AWS-backed infrastructure with global CDN delivery, automated SSL and instant site publishing.", "sourceId": "S5", "label": "stated", "topic": "scale" },
+    { "id": "F7", "claim": "Webflow maintains SOC 2 Type II and ISO compliance alongside enterprise SAML SSO, custom SSL and workspace access controls.", "sourceId": "S6", "label": "stated", "topic": "security" },
+    { "id": "F8", "claim": "Webflow splits pricing into Site and Workspace plans, gating code export, higher CMS/bandwidth quotas and enterprise governance behind paid tiers.", "sourceId": "S7", "label": "stated", "topic": "pricing" }
+  ],
+  "gaps": [
+    "Internal AST serialization format and incremental build-graph invalidation engine are proprietary.",
+    "Exact split of Fastly vs Cloudflare routing tiers across legacy and Enterprise hosted sites is not publicly specified."
+  ]
+}

@@ -4,7 +4,15 @@
   "functions": {
     "src/app/api/v1/teardowns/route.ts": { "maxDuration": 60 },
     "src/app/api/jobs/[id]/stream/route.ts": { "maxDuration": 60 },
+    "src/app/api/cron/recrawl/route.ts": { "maxDuration": 60 },
     "src/app/api/stack-check/route.ts": { "maxDuration": 30 },
+    "src/app/api/repo-analyze/route.ts": { "maxDuration": 30 },
     "src/app/api/mcp/route.ts": { "maxDuration": 30 }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/recrawl?limit=2",
+      "schedule": "0 6 * * 1"
+    }
+  ]
 }

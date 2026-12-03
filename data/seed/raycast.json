@@ -1,0 +1,106 @@
+{
+  "slug": "raycast",
+  "name": "Raycast",
+  "domain": "raycast.com",
+  "url": "https://raycast.com",
+  "category": "Productivity",
+  "tagline": "Native desktop command launcher for macOS and Windows combining instant app/file search, a React-based extension store, clipboard/snippet workflows and built-in AI commands.",
+  "researchedAt": "2026-12-03",
+  "version": 1,
+  "confidence": "high",
+  "mode": "curated",
+  "verdict": {
+    "approach": "fork",
+    "headline": "Fork Vicinae or Flow Launcher, add extensions",
+    "rationale": "Building a basic keyboard launcher with fuzzy app search, snippets and calculator commands takes weeks, not years. What makes Raycast genuinely hard to replicate is its native-speed desktop UX across macOS and Windows, its custom React-to-native UI bridge that renders TypeScript extensions with native AppKit/WinUI controls, and a curated marketplace of thousands of community extensions.",
+    "bestFor": "Linux or cross-platform power users and internal IT teams wanting an open-source keyboard launcher with custom scripts, internal search and self-hosted LLM commands.",
+    "notFor": "Rebuilding a commercial cross-OS native launcher plus a multi-thousand-plugin ecosystem from scratch against Raycast's polish and community flywheel."
+  },
+  "dimensions": {
+    "data": { "score": 2, "reason": "Local preferences, snippets, quicklinks, clipboard history and encrypted Cloud Sync blobs are compact per-user records.", "evidence": ["F5", "F8"] },
+    "integrations": { "score": 4, "reason": "Deep OS hooks (Spotlight index, window management, Accessibility APIs), multi-provider LLM routing and hundreds of third-party SaaS OAuth extensions.", "evidence": ["F3", "F4", "F6"] },
+    "realtime": { "score": 2, "reason": "Sub-16ms local fuzzy search and background E2EE Cloud Sync across personal devices without real-time multi-user editing.", "evidence": ["F5"] },
+    "compliance": { "score": 3, "reason": "Sensitive OS permissions (Accessibility, clipboard), end-to-end encrypted Cloud Sync, extension code review and enterprise team controls.", "evidence": ["F4", "F5", "F7"] },
+    "domain": { "score": 4, "reason": "Running untrusted community TypeScript/React extensions inside an isolated Node worker and reconciling their virtual DOM into native OS UI components.", "evidence": ["F3", "F4"] },
+    "frontend": { "score": 4, "reason": "Native macOS (Swift/AppKit) and Windows clients demanding instant cold-open latency, deterministic keyboard focus, rich list/detail views and zero UI jank.", "evidence": ["F3", "F7"] },
+    "infra": { "score": 3, "reason": "Extension store CI build & CDN distribution, OAuth token proxy, multi-model AI gateway, E2EE sync service and desktop auto-updaters.", "evidence": ["F1", "F4", "F6"] }
+  },
+  "coreScope": "Native global-hotkey launcher window with instant fuzzy app/file search, calculator, clipboard history, snippets and script-command execution.",
+  "mvpScope": "Sandboxed TypeScript/React extension runtime rendering native list/form/detail views, community extension registry, OS window management, AI chat/commands and encrypted settings export.",
+  "biggestUncertainty": "Maintaining native 120Hz responsiveness and consistent React-to-native UI fidelity across both macOS and Windows while keeping community extensions safe and fast.",
+  "components": [
+    { "id": "native-launcher-shell", "name": "Native hotkey launcher shell & fuzzy search", "description": "Global shortcut overlay, instant app/file indexing, frecency ranking and keyboard-only navigation.", "tier": "core", "days": [7, 13], "risk": "high" },
+    { "id": "builtin-utilities", "name": "Core utilities (clipboard, snippets, calculator, window mgmt)", "description": "Local clipboard history store, text expansion via OS accessibility hooks, unit/math evaluator and window tiling.", "tier": "core", "days": [6, 11], "risk": "medium" },
+    { "id": "extension-bridge", "name": "React-to-native extension runtime & IPC bridge", "description": "Custom React reconciler running extension code in a sandboxed Node worker and streaming UI trees to native views.", "tier": "core", "days": [10, 18], "risk": "high" },
+    { "id": "local-storage-config", "name": "Local encrypted store & config import/export", "description": "SQLite/keychain secret storage, hotkey bindings, aliases and portable config backup files.", "tier": "core", "days": [3, 6], "risk": "low" },
+    { "id": "extension-store-ci", "name": "Extension registry, build pipeline & OAuth proxy", "description": "PR-reviewed extension repository, automated bundle builds, CDN distribution and PKCE OAuth redirect service.", "tier": "mvp", "days": [6, 11], "risk": "medium" },
+    { "id": "ai-commands-gateway", "name": "Multi-model AI chat, Quick AI & custom prompts", "description": "Streaming LLM gateway supporting OpenAI/Anthropic/local models, context attachments and reusable AI commands.", "tier": "mvp", "days": [5, 9], "risk": "medium" },
+    { "id": "e2ee-cloud-sync", "name": "End-to-end encrypted Cloud Sync", "description": "Client-side key derivation and delta synchronization of snippets, quicklinks and preferences across devices.", "tier": "mvp", "days": [5, 10], "risk": "high" },
+    { "id": "cross-os-windows", "name": "Native Windows client parity", "description": "Porting launcher UI, Win32/WinUI controls, OS indexing, hotkeys and extension host parity to Windows.", "tier": "parity", "days": [16, 30], "risk": "high" },
+    { "id": "team-private-store", "name": "Organization private extension store & shared links", "description": "Team SSO, shared snippets/quicklinks, private internal extensions and admin audit controls.", "tier": "parity", "days": [6, 12], "risk": "medium" },
+    { "id": "ai-extensions-mcp", "name": "Tool-calling AI extensions & local agent workflows", "description": "Allowing AI chat to invoke installed extension tools safely with user confirmation and structured outputs.", "tier": "parity", "days": [7, 13], "risk": "high" }
+  ],
+  "foundationDays": [4, 7],
+  "hardProblems": [
+    { "title": "Bridging React/TypeScript extensions to native OS UI at 120fps", "detail": "Extensions are written in React so web developers can build them quickly, yet they must render as native AppKit/WinUI controls without Electron's memory overhead or IPC lag.", "type": "engineering", "difficulty": "high", "evidence": ["F3", "F4"] },
+    { "title": "OS-specific system integrations across macOS and Windows", "detail": "Window tiling, text expansion, Spotlight/Windows Search indexing, Accessibility permissions and notarised auto-updates behave completely differently on each OS.", "type": "platform", "difficulty": "high", "evidence": ["F7"] },
+    { "title": "Extension store security and community maintenance flywheel", "detail": "Reviewing thousands of community extensions for credential safety, API drift and quality requires dedicated review tooling and an active developer ecosystem.", "type": "network-effects", "difficulty": "high", "evidence": ["F4"] }
+  ],
+  "moat": [
+    "Large curated open-source extension store with thousands of community-maintained integrations",
+    "Native Swift/macOS craft bar and sub-frame keyboard responsiveness that Electron clones struggle to match",
+    "Daily muscle-memory lock-in across custom hotkeys, aliases, snippets and AI commands"
+  ],
+  "platforms": [
+    { "name": "Apple macOS (AppKit / Accessibility / Notarisation)", "role": "Primary desktop runtime and system APIs for window control and snippets", "risk": "macOS Spotlight expansions or stricter Accessibility/sandboxing rules can overlap or constrain features.", "evidence": ["F7"] },
+    { "name": "Upstream LLM providers (OpenAI, Anthropic, Google)", "role": "Power Quick AI, AI Chat and custom AI commands", "risk": "Per-token inference margins on fixed-price Pro subscriptions and provider API changes.", "evidence": ["F6", "F8"] }
+  ],
+  "stack": [
+    { "layer": "Web hosting / CDN", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on raycast.com redirect to www.raycast.com with server: Vercel and HSTS preload.", "evidence": ["F1"] },
+    { "layer": "Web framework", "choice": "Next.js", "label": "observed", "reason": "Response headers on www.raycast.com expose x-powered-by: Next.js.", "evidence": ["F2"] },
+    { "layer": "Extension platform", "choice": "TypeScript, React & Node.js (@raycast/api)", "label": "stated", "reason": "Raycast's developer documentation and public raycast/extensions monorepo specify React and TypeScript extensions compiled against @raycast/api.", "evidence": ["F3", "F4"] },
+    { "layer": "Sync & AI services", "choice": "End-to-end encrypted Cloud Sync & multi-model AI gateway", "label": "stated", "reason": "Raycast's manual documents client-side encrypted Cloud Sync and built-in multi-model AI commands.", "evidence": ["F5", "F6"] },
+    { "layer": "Desktop clients", "choice": "Native Swift / AppKit on macOS and native Windows client", "label": "inferred", "reason": "Native macOS performance characteristics, AppKit UI fidelity and separate Windows client rollout point to native OS shells rather than Electron.", "evidence": [] }
+  ],
+  "alternatives": [
+    { "name": "Vicinae", "url": "https://github.com/vicinaehq/vicinae", "license": "GPL-3.0", "covers": "Fast native C++/Qt desktop launcher for Linux with Raycast-compatible TypeScript/React extension support, clipboard history and snippets.", "missing": "Native macOS/Windows parity, hosted E2EE Cloud Sync and Raycast's managed AI subscription.", "selfHostable": true },
+    { "name": "Flow Launcher", "url": "https://github.com/Flow-Launcher/Flow.Launcher", "license": "MIT", "covers": "Fast open-source Windows launcher with app/file search, calculator, web searches and a large community plugin ecosystem.", "missing": "macOS support, Raycast's React native-UI extension model and integrated multi-model AI.", "selfHostable": true },
+    { "name": "ueli", "url": "https://github.com/oliverschwendener/ueli", "license": "MIT", "covers": "Cross-platform keystroke launcher for macOS, Windows and Linux with app search, calculator, bookmarks and extensible plugins.", "missing": "Native non-Electron footprint, deep window management and Raycast's extension store scale.", "selfHostable": true }
+  ],
+  "lockIn": {
+    "export": { "status": "partial", "note": "Users can export and import local settings, snippets and quicklinks as .rayconfig backups, but AI chat histories and team store configurations are less portable.", "evidence": ["F9"] },
+    "api": { "status": "partial", "note": "Raycast provides a rich local Extension API (@raycast/api) for building custom commands, but no general cloud REST API for external workspace automation.", "evidence": ["F3"] },
+    "planGated": { "status": "partial", "note": "The core launcher, extension store and local config import/export are free, while Cloud Sync, unlimited clipboard history and AI features require Pro or Teams.", "evidence": ["F5", "F6", "F8", "F9"] },
+    "openFormats": { "status": "partial", "note": "Community extensions are open-source MIT TypeScript/React packages, whereas .rayconfig export files use a Raycast-specific encrypted bundle format.", "evidence": ["F4", "F9"] }
+  },
+  "detectedTech": [
+    { "name": "Vercel", "category": "Hosting / CDN", "confidence": 100 },
+    { "name": "Next.js", "category": "Web framework", "confidence": 100 },
+    { "name": "React", "category": "Extension SDK", "confidence": 100 }
+  ],
+  "sources": [
+    { "id": "S1", "url": "https://www.raycast.com/", "kind": "headers", "title": "Response headers for raycast.com", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S2", "url": "https://developers.raycast.com/", "kind": "docs", "title": "Raycast API & Extension Developer Documentation", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S3", "url": "https://github.com/raycast/extensions", "kind": "repo", "title": "raycast/extensions GitHub monorepo", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S4", "url": "https://manual.raycast.com/cloud-sync", "kind": "docs", "title": "Raycast Cloud Sync Manual", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S5", "url": "https://manual.raycast.com/ai", "kind": "docs", "title": "Raycast AI Manual", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S6", "url": "https://www.raycast.com/windows", "kind": "homepage", "title": "Raycast for Windows", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S7", "url": "https://www.raycast.com/pricing", "kind": "pricing", "title": "Raycast Pricing", "fetchedAt": "2026-12-03", "status": "fetched" },
+    { "id": "S8", "url": "https://manual.raycast.com/import-export", "kind": "docs", "title": "Raycast Import & Export Settings", "fetchedAt": "2026-12-03", "status": "fetched" }
+  ],
+  "facts": [
+    { "id": "F1", "claim": "Raycast redirects raycast.com to www.raycast.com on Vercel with HSTS preload enabled.", "quote": "server: Vercel … strict-transport-security: max-age=63072000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F2", "claim": "Raycast's marketing website exposes Next.js in its HTTP response headers.", "quote": "x-powered-by: Next.js", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F3", "claim": "Raycast extensions are built with React, TypeScript and Node.js via the official @raycast/api developer SDK.", "sourceId": "S2", "label": "stated", "topic": "api" },
+    { "id": "F4", "claim": "Raycast hosts its community extension store in the MIT-licensed raycast/extensions GitHub monorepo.", "sourceId": "S3", "label": "stated", "topic": "platform" },
+    { "id": "F5", "claim": "Raycast Cloud Sync uses end-to-end encryption to synchronize preferences, snippets and quicklinks across devices.", "sourceId": "S4", "label": "stated", "topic": "security" },
+    { "id": "F6", "claim": "Raycast AI provides built-in Quick AI, AI Chat and custom AI commands powered by multiple third-party LLM providers.", "sourceId": "S5", "label": "stated", "topic": "feature" },
+    { "id": "F7", "claim": "Raycast offers native desktop launcher support on macOS and has expanded to a dedicated Windows client.", "sourceId": "S6", "label": "stated", "topic": "platform" },
+    { "id": "F8", "claim": "Raycast offers a free core plan while Pro and Teams plans unlock Cloud Sync, unlimited clipboard history, AI models and shared team features.", "sourceId": "S7", "label": "stated", "topic": "pricing" },
+    { "id": "F9", "claim": "Raycast supports local export and import of settings, snippets and quicklinks using password-protected .rayconfig files.", "sourceId": "S8", "label": "stated", "topic": "export" }
+  ],
+  "gaps": [
+    "Internal IPC protocol between the native Swift/Windows UI host and the Node.js extension worker is closed-source.",
+    "Exact per-user LLM cost ceilings and model-routing thresholds on Raycast Pro plans are not published."
+  ]
+}

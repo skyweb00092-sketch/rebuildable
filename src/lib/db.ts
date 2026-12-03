@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   status TEXT NOT NULL,
   mode TEXT,
   error TEXT,
+  attempts INTEGER NOT NULL DEFAULT 1,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -50,6 +52,27 @@ CREATE TABLE IF NOT EXISTS job_events (
   data TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_job_events ON job_events(job_id, id);
+CREATE TABLE IF NOT EXISTS stage_metrics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  ok INTEGER NOT NULL DEFAULT 1,
+  provider TEXT,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_stage_metrics_stage ON stage_metrics(stage, created_at);
+CREATE TABLE IF NOT EXISTS cron_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  checked INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT 0,
+  summary TEXT,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS watchlist (
   device_id TEXT NOT NULL,
   slug TEXT NOT NULL,
@@ -99,14 +122,17 @@ export function rawDb(): Client {
   return globalForDb.__db;
 }
 
-/** Returns a ready client: schema migrated and seed loaded on first call. */
+/** Returns a ready client: schema migrated (including idempotent column upgrades) and seed synced. */
 export async function db(): Promise<Client> {
   const c = rawDb();
   if (!globalForDb.__dbReady) {
     globalForDb.__dbReady = (async () => {
       await c.executeMultiple(SCHEMA);
-      const { seedIfEmpty } = await import("./seed");
-      await seedIfEmpty(c);
+      // Idempotent additive migrations for existing local SQLite files
+      await c.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1").catch(() => {});
+      await c.execute("ALTER TABLE jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 3").catch(() => {});
+      const { seedMissing } = await import("./seed");
+      await seedMissing(c);
     })().catch((e) => {
       globalForDb.__dbReady = undefined;
       throw e;

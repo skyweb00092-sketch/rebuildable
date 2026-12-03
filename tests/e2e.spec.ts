@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Rebuildable end-to-end flows", () => {
-  test("home renders 15 SSR teardowns with 7-axis fingerprints, keyboard search, and Compare dock", async ({ page }) => {
+  test("home renders 20 SSR teardowns with 7-axis fingerprints, keyboard search, and Compare dock", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("How hard is it to rebuild any app?");
-    await expect(page.locator("tbody tr")).toHaveCount(15);
+    await expect(page.locator("tbody tr")).toHaveCount(20);
     await expect(page.locator(".fingerprint").first()).toBeVisible();
 
     // Press `/` to focus filter input and narrow results
@@ -20,7 +20,7 @@ test.describe("Rebuildable end-to-end flows", () => {
 
     // Clear filter and select two apps to trigger the floating Compare dock
     await filter.fill("");
-    await expect(page.locator("tbody tr")).toHaveCount(15);
+    await expect(page.locator("tbody tr")).toHaveCount(20);
     await page.getByLabel("Select Notion to compare").check();
     await page.getByLabel("Select Linear to compare").check();
 
@@ -35,26 +35,33 @@ test.describe("Rebuildable end-to-end flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("teardown page has sticky TOC, live estimate calculator, interactive architecture, and AGENTS.md", async ({ page, request }) => {
+  test("teardown page has sticky TOC, live estimator, failure-mode simulator, architectural twins & AGENTS.md", async ({ page, request }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
-    await page.goto("/notion");
+    await page.goto("/notion", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Notion");
     await expect(page.locator(".doc-toc")).toBeVisible();
 
-    // Interactive estimator updates live when switching scope preset & team size
+    // Interactive estimator updates live when switching scope preset
     const estSection = page.locator("#estimator");
     const before = await estSection.locator(".stat-strip").innerText();
     await estSection.getByRole("button", { name: "Core" }).click();
     const afterCore = await estSection.locator(".stat-strip").innerText();
     expect(afterCore).not.toEqual(before);
 
-    // Interactive architecture split-pane updates detail view on click
+    // Failure-Mode Simulator toggles stress scenarios inside Architecture section
     const archSection = page.locator("#architecture");
-    const layerBtns = archSection.locator("button");
-    expect(await layerBtns.count()).toBeGreaterThanOrEqual(3);
-    await layerBtns.nth(1).click();
+    await archSection.getByRole("button", { name: "10× Traffic" }).click();
+    await expect(archSection).toContainText(/10× Traffic impact|bottleneck|watch/i);
+
+    // Architectural twins rendered with Compare links
+    const twinsSection = page.locator("#twins");
+    await expect(twinsSection).toBeVisible();
+    await expect(twinsSection.locator("tbody tr")).toHaveCount(3);
+
+    // Fork-readiness link present for GitHub OSS alternatives
+    await expect(page.locator("#alternatives").getByRole("link", { name: /Audit fork-readiness/i }).first()).toBeVisible();
 
     // Downloadable AGENTS.md endpoint works
     const mdRes = await request.get("/api/v1/teardowns/notion/agents-md?tier=core&team=2");
@@ -65,21 +72,44 @@ test.describe("Rebuildable end-to-end flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("no horizontal overflow on home or teardown page across desktop & mobile", async ({ page }) => {
-    for (const route of ["/", "/notion", "/compare/figma-vs-linear", "/tools/stack-checker", "/lock-in"]) {
+  test("evals scorecard, fork-readiness tool, and status telemetry pages render cleanly without overflow", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    const routes = [
+      "/",
+      "/notion",
+      "/compare/figma-vs-linear",
+      "/tools/stack-checker",
+      "/tools/fork-readiness",
+      "/evals",
+      "/status",
+      "/lock-in",
+      "/developers",
+    ];
+    for (const route of routes) {
       await page.goto(route);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `Horizontal overflow on ${route}`).toBeLessThanOrEqual(2);
     }
+
+    await page.goto("/evals");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Evaluation scorecard/i);
+    await expect(page.locator("body")).toContainText("100%");
+
+    await page.goto("/status");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/System status/i);
+    await expect(page.locator("body")).toContainText("20 teardowns");
+    expect(errors).toEqual([]);
   });
 
-  test("security headers, healthcheck, SVG badge, REST API, and MCP JSON-RPC 2.0", async ({ request }) => {
+  test("security headers, health, evals, twins, telemetry, cron dry-run, SVG badge, REST API & 7 MCP tools", async ({ request }) => {
     // 1. Healthcheck
     const health = await request.get("/api/health");
     expect(health.status()).toBe(200);
     const hJson = await health.json();
     expect(hJson.status).toBe("ok");
-    expect(hJson.teardowns).toBeGreaterThanOrEqual(15);
+    expect(hJson.teardowns).toBeGreaterThanOrEqual(20);
 
     // 2. Security headers
     const home = await request.get("/");
@@ -94,36 +124,62 @@ test.describe("Rebuildable end-to-end flows", () => {
       expect(hdrs["x-frame-options"]).toBe("DENY");
     }
 
-    // 3. SVG badge
+    // 3. Evals API
+    const evalsRes = await request.get("/api/v1/evals");
+    expect(evalsRes.status()).toBe(200);
+    const evalsJson = await evalsRes.json();
+    expect(evalsJson.catalog.schemaPassRate).toBe(100);
+    expect(evalsJson.groundingStress.passRate).toBe(100);
+    expect(evalsJson.groundingStress.passed).toBe(8);
+
+    // 4. Twins API
+    const twinsRes = await request.get("/api/v1/teardowns/linear/twins");
+    expect(twinsRes.status()).toBe(200);
+    const twinsJson = await twinsRes.json();
+    expect(twinsJson.twins).toHaveLength(3);
+
+    // 5. Telemetry & Cron dry-run
+    const telRes = await request.get("/api/v1/telemetry");
+    expect(telRes.status()).toBe(200);
+    const telJson = await telRes.json();
+    expect(telJson.counts.teardowns).toBeGreaterThanOrEqual(20);
+
+    const cronRes = await request.get("/api/cron/recrawl?dry=1&limit=2");
+    expect(cronRes.status()).toBe(200);
+    const cronJson = await cronRes.json();
+    expect(cronJson.dryRun).toBe(true);
+    expect(cronJson.selected).toHaveLength(2);
+
+    // 6. SVG badge
     const badge = await request.get("/badge/figma.svg");
     expect(badge.status()).toBe(200);
     expect(badge.headers()["content-type"]).toContain("image/svg+xml");
     expect(await badge.text()).toContain("Figma");
 
-    // 4. REST API v1
+    // 7. REST API v1
     const apiList = await request.get("/api/v1/teardowns?sort=hardest");
     expect(apiList.status()).toBe(200);
     const listJson = await apiList.json();
-    expect(listJson.count).toBeGreaterThanOrEqual(15);
+    expect(listJson.count).toBeGreaterThanOrEqual(20);
 
-    // 5. MCP JSON-RPC 2.0
+    // 8. MCP JSON-RPC 2.0 (7 tools)
     const mcpList = await request.post("/api/mcp", {
       data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
     });
     expect(mcpList.status()).toBe(200);
     const tools = (await mcpList.json()).result.tools;
-    expect(tools).toHaveLength(5);
+    expect(tools).toHaveLength(7);
 
-    const mcpCall = await request.post("/api/mcp", {
+    const mcpTwins = await request.post("/api/mcp", {
       data: {
         jsonrpc: "2.0",
         id: 2,
         method: "tools/call",
-        params: { name: "get_teardown", arguments: { slug: "plausible" } },
+        params: { name: "find_architectural_twins", arguments: { slug: "linear", limit: 3 } },
       },
     });
-    expect(mcpCall.status()).toBe(200);
-    const content = (await mcpCall.json()).result.content[0].text;
-    expect(content).toContain("Plausible");
+    expect(mcpTwins.status()).toBe(200);
+    const content = (await mcpTwins.json()).result.content[0].text;
+    expect(content).toContain("similarityPct");
   });
 });

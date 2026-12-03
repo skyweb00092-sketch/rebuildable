@@ -30,8 +30,14 @@ jobs:
       - name: Validate curated seed teardowns
         run: pnpm validate:seed
 
+      - name: Run automated eval harness (schema + grounding + adversarial)
+        run: pnpm eval
+
       - name: Run core scoring & diff tests
         run: pnpm test:core
+
+      - name: Run clean-room starter CLI tests
+        run: pnpm test:cli
 
       - name: TypeScript typecheck
         run: pnpm exec tsc --noEmit

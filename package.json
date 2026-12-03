@@ -9,7 +9,9 @@
     "lint": "eslint",
     "validate:seed": "tsx scripts/validate-seed.ts",
     "test:core": "tsx scripts/test-core.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "eval": "tsx scripts/run-eval.ts",
+    "test:cli": "bash scripts/test-cli.sh"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",
