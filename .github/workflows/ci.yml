@@ -47,6 +47,7 @@ jobs:
         with:
           name: next-build
           path: .next
+          include-hidden-files: true
           retention-days: 1
 
   e2e:
@@ -84,4 +85,5 @@ jobs:
         with:
           name: playwright-report
           path: test-results
+          if-no-files-found: ignore
           retention-days: 7

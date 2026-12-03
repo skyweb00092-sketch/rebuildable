@@ -56,7 +56,8 @@ export function tierDays(t: Pick<Teardown, "components" | "foundationDays">, tie
 }
 
 export function fmtRange([lo, hi]: [number, number], unit = "days"): string {
-  return lo === hi ? `${lo} ${unit}` : `${lo}–${hi} ${unit}`;
+  const sep = unit === "d" ? "" : " ";
+  return lo === hi ? `${lo}${sep}${unit}` : `${lo}–${hi}${sep}${unit}`;
 }
 
 /* ---------------- Lock-in / portability ---------------- */
