@@ -1,28 +1,31 @@
 # Rebuildable
 
+[![CI](https://github.com/skyweb00092-sketch/rebuildable/actions/workflows/ci.yml/badge.svg)](https://github.com/skyweb00092-sketch/rebuildable/actions/workflows/ci.yml)
+
 **How hard is it to rebuild any app?**
 
-Evidence-cited software teardowns: 7-axis rebuild difficulty scores, interactive MVP & budget calculators for developers directing AI coding agents, side-by-side radar comparisons, Wappalyzer-grade stack & security-header inspection, live streaming teardown generation, community build-log calibration, REST API, and a native MCP server.
+Rebuildable is an evidence-grounded software intelligence workbench: 7-axis deterministic complexity profiles, interactive Brooks's Law MVP & budget estimators, side-by-side radar comparisons, Wappalyzer-grade stack & security-header inspection, live SSE teardown generation with automated citation verification, community build-log calibration, REST API, and a native MCP server.
 
-## Key upgrades over static teardown directories
-- **100% SSR directory & teardown pages** (zero empty-state hydration flashes, full JSON-LD & dynamic XML sitemap)
-- **Live streaming teardown generator** (`/generate`) powered by Vercel AI SDK (Gemini default; supports Claude, OpenAI, OpenRouter, plus a real public-signal heuristic mode when no key is set)
-- **Grounding verifier** that checks every `observed` and `stated` fact against fetched source text and downgrades unverified claims to `inferred`
-- **Deterministic scoring rubric** computed in code (`0.55 × mean + 0.45 × hardest`) so scores stay comparable
-- **Interactive estimate calculator** with Brooks's Law team scaling, AI workflow multiplier, day rate, module toggles, and downloadable `AGENTS.md` / `CLAUDE.md`
-- **Compare mode** (`/compare/[a]-vs-[b]`) with overlaid 7-axis SVG radar chart and dimension delta table
-- **Stack checker v2** (`/tools/stack-checker`) matching ~75 signatures across headers, HTML, scripts, cookies, DNS (NS/MX/TXT), `security.txt`, plus A+–F security header grading
-- **Watchlist & version diffs** (`/watchlist`, `/changes`) tracking how products change across re-crawls
-- **Community build logs** (`/build-logs`) computing a median actual-vs-estimate calibration ratio
-- **REST API v1 & MCP server** (`/api/v1/*`, `/api/mcp`) so Claude Code, Cursor, and Antigravity can query teardowns directly
-- **A-grade security headers** configured out of the box in `next.config.ts`
+## Highlights
+- **100% SSR specification index & teardown handbooks** — zero empty-state hydration flash, 7-bar complexity silhouettes, keyboard search (`/`), 1-click floating Compare dock, full JSON-LD, and dynamic XML sitemap.
+- **Live streaming teardown generator (`/generate`)** — polite `robots.txt` + SSRF-guarded crawler + Vercel AI SDK structured output (Gemini default; supports Claude, OpenAI, OpenRouter, plus a live public-signal heuristic fallback) + automated quote-overlap citation verifier.
+- **Deterministic rubric (`src/lib/scoring.ts`)** — overall difficulty (`round(0.55 × mean + 0.45 × max)`), tier timelines, and portability scores are computed in code, never freely invented by an LLM.
+- **Interactive estimator & `AGENTS.md` export (`/tools/estimate`)** — module toggles, Brooks's Law team scaling (`team^0.74`), AI workflow multiplier, blended day rate, community calibration, and downloadable `AGENTS.md` / `CLAUDE.md`.
+- **Stack checker v2 & security grader (`/tools/stack-checker`)** — ~75 signatures across HTTP headers, HTML, scripts, meta, cookies, DNS (`NS`/`MX`/`TXT`), and `security.txt`, plus A+–F security header grading.
+- **REST API v1 & MCP server (`/api/v1/*`, `/api/mcp`)** — query teardowns, compare products, inspect stacks, and pull starter specs directly inside Claude Code, Cursor, or Antigravity.
+
+## Documentation
+- [Architecture & Design Decisions (ADRs)](docs/ARCHITECTURE.md)
+- [Production Deployment Guide (Vercel + Turso + Docker)](docs/DEPLOYMENT.md)
 
 ## Quick start
 
 ```bash
 pnpm install
 cp .env.example .env.local   # optional: add GOOGLE_GENERATIVE_AI_API_KEY for live LLM synthesis
-pnpm validate:seed           # verify all curated seed teardowns
+pnpm validate:seed           # validate all 15 curated seed teardowns
+pnpm test:core               # run deterministic scoring, diffing & AGENTS.md assertions
+pnpm build && pnpm test:e2e  # run Desktop + Mobile Playwright E2E & security-header tests
 pnpm dev                     # http://localhost:3000
 ```
 

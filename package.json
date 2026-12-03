@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "validate:seed": "tsx scripts/validate-seed.ts",
-    "test:core": "tsx scripts/test-core.ts"
+    "test:core": "tsx scripts/test-core.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
