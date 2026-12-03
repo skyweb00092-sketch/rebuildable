@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Evaluation scorecard",
   description:
-    "Public automated evaluation scorecard for Rebuildable: schema compliance, citation grounding, adversarial hallucination tests, deterministic scoring stability, and provider token cost profiles.",
+    "Public automated evaluation scorecard for Rebuildable: schema compliance, source-linked vs verbatim quote coverage, unified grounding verifier stress tests, deterministic scoring stability, and published per-token pricing estimates.",
 };
 
 const ACTION_LABEL: Record<GroundingAction, string> = {
@@ -18,7 +18,7 @@ const ACTION_LABEL: Record<GroundingAction, string> = {
   downgrade: "downgrade -> inferred",
   strip_ref: "strip dangling ref",
   passthrough: "inferred passthrough",
-  fallback_keep: "source fallback keep",
+  fallback_keep: "header/DNS fallback",
 };
 
 function fmtUsd(n: number): string {
@@ -28,23 +28,22 @@ function fmtUsd(n: number): string {
 
 export default function EvalsPage() {
   const report = loadLatestEvalReport();
-  const { catalog, groundingStress, modelBenchmarks } = report;
+  const { catalog, groundingStress, modelPricingEstimates } = report;
 
   return (
     <section className="section">
       <div className="container">
-        {/* Clean page header — no uppercase kickers or card wrappers */}
         <header style={{ marginBottom: 28 }}>
           <h1 className="h1">Evaluation scorecard</h1>
           <p className="lede" style={{ marginTop: 10 }}>
-            Automated verification of schema integrity, citation grounding, adversarial hallucination defense, and deterministic scoring across the Rebuildable catalog.
+            Automated verification of schema integrity, honest source-linked vs. verbatim quote coverage, unified grounding verifier defenses, and deterministic scoring across the Rebuildable catalog.
           </p>
           <div className="row tiny faint" style={{ marginTop: 12, gap: 12 }}>
             <span className="num">Snapshot {fmtDate(report.generatedAt)}</span>
             <span>·</span>
             <span className="num">{catalog.totalTeardowns} golden teardowns</span>
             <span>·</span>
-            <span className="num">{groundingStress.total} stress tests</span>
+            <span className="num">{groundingStress.total} verifier tests</span>
             <span>·</span>
             <Link href="/api/v1/evals" className="link mono">
               GET /api/v1/evals
@@ -52,11 +51,11 @@ export default function EvalsPage() {
           </div>
         </header>
 
-        {/* Hairline 4-column stat strip */}
+        {/* Hairline 5-column stat strip — separates source-linked vs verbatim quote coverage honestly */}
         <div
           className="stat-strip"
           style={{
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
             marginBottom: 44,
           }}
         >
@@ -71,18 +70,28 @@ export default function EvalsPage() {
           </div>
 
           <div className="stat-cell">
-            <div className="tiny faint">Citation grounding</div>
+            <div className="tiny faint">Source-linked facts</div>
             <div className="num" style={{ fontSize: "1.75rem", fontWeight: 500, marginTop: 4 }}>
-              {catalog.avgGroundedPct}%
+              {catalog.avgSourceLinkedPct}%
             </div>
             <div className="tiny faint" style={{ marginTop: 2 }}>
-              <span className="num">{catalog.groundedFacts}/{catalog.totalFacts}</span> facts backed ·{" "}
+              <span className="num">{catalog.sourceLinkedFacts}/{catalog.totalFacts}</span> linked ·{" "}
               <span className="num">{catalog.totalDanglingRefs}</span> dangling
             </div>
           </div>
 
           <div className="stat-cell">
-            <div className="tiny faint">Hallucination catch rate</div>
+            <div className="tiny faint">Verbatim quote-backed</div>
+            <div className="num" style={{ fontSize: "1.75rem", fontWeight: 500, marginTop: 4 }}>
+              {catalog.avgQuoteBackedPct}%
+            </div>
+            <div className="tiny faint" style={{ marginTop: 2 }}>
+              <span className="num">{catalog.quoteBackedFacts}/{catalog.totalFacts}</span> facts include quotes
+            </div>
+          </div>
+
+          <div className="stat-cell">
+            <div className="tiny faint">Adversarial catch rate</div>
             <div className="num" style={{ fontSize: "1.75rem", fontWeight: 500, marginTop: 4 }}>
               {groundingStress.catchRate}%
             </div>
@@ -98,19 +107,19 @@ export default function EvalsPage() {
               {catalog.maxScoreVariance.toFixed(2)}
             </div>
             <div className="tiny faint" style={{ marginTop: 2 }}>
-              3× repeat run across scores &amp; tier days
+              3× repeat run · <span className="num">{catalog.tierMonotonicRate}%</span> monotonic
             </div>
           </div>
         </div>
 
         <div className="stack" style={{ "--gap": "48px" } as React.CSSProperties}>
-          {/* 1. Adversarial Grounding Verifier Stress Tests */}
+          {/* 1. Unified Production Grounding Verifier Stress Tests */}
           <section id="grounding-stress">
             <div className="section-head">
               <div>
-                <h2 className="h2">Adversarial grounding verifier stress tests</h2>
+                <h2 className="h2">Unified grounding verifier stress tests</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Checks the 45% token-overlap threshold, negation polarity guard, missing-source fallback, and dangling reference cleanup.
+                  Runs directly against <code>verifyGrounding()</code> in <code>src/lib/grounding.ts</code>: checks ≥55% meaningful token overlap + contiguous phrase match, short-quote &amp; unquoted <code>stated</code> rejections, numeric/price fidelity, negation &amp; restriction polarity guards, and dangling reference stripping.
                 </p>
               </div>
               <span className={`tag ${groundingStress.failed === 0 ? "observed" : "accent"}`}>
@@ -140,7 +149,7 @@ export default function EvalsPage() {
                         {c.scenario}
                         {c.overlapRatio !== null && (
                           <span className="tiny faint num" style={{ display: "block", marginTop: 2 }}>
-                            Token overlap: {(c.overlapRatio * 100).toFixed(0)}%
+                            Meaningful token overlap: {(c.overlapRatio * 100).toFixed(0)}%
                           </span>
                         )}
                       </td>
@@ -180,6 +189,7 @@ export default function EvalsPage() {
                   <span className="num">
                     {catalog.tierMonotonicCount}/{catalog.totalTeardowns}
                   </span>
+                  . Curated seeds link every non-inferred fact to a source URL, while verbatim quote coverage is tracked separately so quoteless facts are never counted as quote-verified.
                 </p>
               </div>
               <div className="row" style={{ gap: 6 }}>
@@ -197,7 +207,8 @@ export default function EvalsPage() {
                   <tr>
                     <th>Product</th>
                     <th>Schema</th>
-                    <th>Grounded</th>
+                    <th>Source-linked</th>
+                    <th>Quote-backed</th>
                     <th>Facts</th>
                     <th>Score</th>
                     <th>Core / MVP / Parity</th>
@@ -224,12 +235,18 @@ export default function EvalsPage() {
                         </span>
                       </td>
                       <td className="num">
-                        <strong>{r.groundedPct}%</strong>
+                        <strong>{r.sourceLinkedPct}%</strong>
                         {r.danglingRefCount > 0 && (
                           <span className="tiny" style={{ color: "var(--accent)", display: "block" }}>
                             {r.danglingRefCount} dangling
                           </span>
                         )}
+                      </td>
+                      <td className="num">
+                        <strong>{r.quoteBackedPct}%</strong>
+                        <span className="tiny faint" style={{ display: "block" }}>
+                          {r.quoteBackedFacts}/{r.factCount}
+                        </span>
                       </td>
                       <td className="num">{r.factCount}</td>
                       <td>
@@ -250,15 +267,16 @@ export default function EvalsPage() {
             </div>
           </section>
 
-          {/* 3. Provider Cost & Latency Profile */}
-          <section id="provider-profile">
+          {/* 3. Published Per-Token Pricing Estimates (Unmeasured Offline) */}
+          <section id="provider-pricing">
             <div className="section-head">
               <div>
-                <h2 className="h2">Provider cost &amp; latency profile</h2>
+                <h2 className="h2">Published per-token pricing estimates</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Measured token budget for a 7-page public crawl (~32k chars / 8,500 input tokens and ~3,200 structured JSON output tokens) using published per-token pricing. Rows tagged <code>reference</code> are calibration profiles; <code>live</code> appears when benchmarked against a configured API key.
+                  Cost math only for an assumed 7-page public crawl (~32k chars ≈ 8,500 input tokens and ~3,200 structured JSON output tokens) using published vendor token rates. Latency and live LLM schema pass rates are intentionally omitted here until measured live with a configured provider API key.
                 </p>
               </div>
+              <span className="tag inferred">Unmeasured · pricing estimate only</span>
             </div>
 
             <div className="table-wrap">
@@ -266,27 +284,25 @@ export default function EvalsPage() {
                 <thead>
                   <tr>
                     <th>Model</th>
-                    <th>Profile</th>
-                    <th>Token budget (7-page crawl)</th>
+                    <th>Measurement status</th>
+                    <th>Assumed token budget</th>
                     <th>Est. USD / teardown</th>
-                    <th>Typical latency</th>
-                    <th>Schema pass</th>
                     <th>Notes</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {modelBenchmarks.map((m) => (
+                  {modelPricingEstimates.map((m) => (
                     <tr key={m.modelId}>
                       <td>
                         <strong>{m.label}</strong>
                         <div className="tiny faint mono">{m.modelId}</div>
                       </td>
                       <td>
-                        <span className={`tag ${m.source === "live" ? "observed" : "stated"}`}>{m.source}</span>
+                        <span className="tag inferred">{m.statusLabel}</span>
                       </td>
                       <td className="num small">
-                        {m.inputTokensPerTeardown > 0
-                          ? `${m.inputTokensPerTeardown.toLocaleString()} in / ${m.outputTokensPerTeardown.toLocaleString()} out`
+                        {m.assumedInputTokens > 0
+                          ? `${m.assumedInputTokens.toLocaleString()} in / ${m.assumedOutputTokens.toLocaleString()} out`
                           : "0 tokens (local rules)"}
                       </td>
                       <td className="num">
@@ -297,8 +313,6 @@ export default function EvalsPage() {
                           </div>
                         )}
                       </td>
-                      <td className="num">{m.typicalLatencySec.toFixed(1)}s</td>
-                      <td className="num">{m.schemaCompliancePct}%</td>
                       <td className="small muted">{m.notes}</td>
                     </tr>
                   ))}
@@ -313,16 +327,16 @@ export default function EvalsPage() {
               <div>
                 <h2 className="h2">Reproduce locally</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Run the deterministic harness locally or in CI to regenerate <code>data/evals/latest.json</code> and enforce 100% schema, grounding, and stress-test pass gates.
+                  Run the deterministic harness locally or in CI to regenerate <code>data/evals/latest.json</code> and enforce 100% schema validity, 0 dangling references, 100% tier monotonicity, and 100% grounding verifier test pass gates.
                 </p>
               </div>
             </div>
-            <pre className="codeblock">{`# Run the full catalog + adversarial grounding harness (exits 1 on any failure)
+            <pre className="codeblock">{`# Run the full catalog + unified grounding verifier harness (exits 1 on any failure)
 pnpm eval
 
 # Or run the CLI runner directly and inspect the JSON API payload
 npx tsx scripts/run-eval.ts
-curl -s http://localhost:3000/api/v1/evals | jq '{schema: .catalog.schemaPassRate, grounding: .catalog.avgGroundedPct, stress: .groundingStress.passRate}'`}</pre>
+curl -s http://localhost:3000/api/v1/evals | jq '{schema: .catalog.schemaPassRate, sourceLinked: .catalog.avgSourceLinkedPct, quoteBacked: .catalog.avgQuoteBackedPct, stress: .groundingStress.passRate}'`}</pre>
           </section>
         </div>
       </div>

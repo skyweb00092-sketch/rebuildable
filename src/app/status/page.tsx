@@ -117,7 +117,7 @@ export default async function StatusPage() {
                   <table className="table">
                     <thead>
                       <tr>
-                        <th>Input</th>
+                        <th>Job</th>
                         <th>Status</th>
                         <th>Attempts</th>
                         <th style={{ textAlign: "right" }}>Updated</th>
@@ -127,7 +127,11 @@ export default async function StatusPage() {
                       {snap.recentJobs.map((j) => (
                         <tr key={j.id}>
                           <td>
-                            {j.slug ? <Link href={`/${j.slug}`} className="link"><strong>{j.input}</strong></Link> : <strong>{j.input}</strong>}
+                            {j.status === "done" && j.slug ? (
+                              <Link href={`/${j.slug}`} className="link"><strong>{j.slug}</strong></Link>
+                            ) : (
+                              <span className="mono tiny faint">#{j.id.slice(0, 8)}</span>
+                            )}
                             {j.mode && <span className="tiny faint" style={{ marginLeft: 6 }}>{j.mode}</span>}
                           </td>
                           <td><span className={`tag ${j.status === "done" ? "observed" : j.status === "error" ? "accent" : ""}`}>{j.status}</span></td>

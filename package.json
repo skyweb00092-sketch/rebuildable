@@ -11,7 +11,9 @@
     "test:core": "tsx scripts/test-core.ts",
     "test:e2e": "playwright test",
     "eval": "tsx scripts/run-eval.ts",
-    "test:cli": "bash scripts/test-cli.sh"
+    "test:cli": "bash scripts/test-cli.sh",
+    "test:fork-readiness": "tsx scripts/test-fork-readiness.ts",
+    "test:security": "tsx --conditions=react-server scripts/test-security.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.113",

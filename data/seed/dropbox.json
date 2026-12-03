@@ -56,7 +56,7 @@
     { "name": "Custom bare-metal data centers & global PoPs", "role": "Magic Pocket blob storage and Envoy edge termination", "risk": "Massive capital expenditure and hardware operations overhead to replicate independently.", "evidence": ["F1", "F3"] }
   ],
   "stack": [
-    { "layer": "Edge proxy & transport", "choice": "Envoy with HTTP/3 (QUIC) and HSTS preload", "label": "observed", "reason": "Response headers on dropbox.com and www.dropbox.com return server: envoy, alt-svc: h3 and strict-transport-security.", "evidence": ["F1", "F2"] },
+    { "layer": "Edge proxy & transport", "choice": "Envoy with HTTP/3 (QUIC) and HSTS", "label": "observed", "reason": "Response headers on dropbox.com and www.dropbox.com return server: envoy, alt-svc: h3 and strict-transport-security.", "evidence": ["F1", "F2"] },
     { "layer": "Blob storage engine", "choice": "Magic Pocket (custom Rust/Go exabyte-scale erasure-coded store)", "label": "stated", "reason": "Dropbox's engineering blog documents Magic Pocket, its custom immutable block storage system powering exabytes of user data.", "evidence": ["F3"] },
     { "layer": "Desktop sync engine", "choice": "Nucleus (Rust)", "label": "stated", "reason": "Dropbox's tech blog details rewriting the core cross-platform desktop sync engine into Rust (Nucleus).", "evidence": ["F4"] },
     { "layer": "Public API", "choice": "Dropbox HTTP v2 API & webhooks", "label": "stated", "reason": "Dropbox publishes a comprehensive HTTP v2 API covering chunked file upload/download, cursor sync and sharing.", "evidence": ["F5"] },
@@ -88,7 +88,7 @@
     { "id": "S7", "url": "https://www.dropbox.com/plans", "kind": "pricing", "title": "Dropbox Plans & Pricing", "fetchedAt": "2026-12-03", "status": "fetched" }
   ],
   "facts": [
-    { "id": "F1", "claim": "Dropbox terminates edge traffic with Envoy supporting HTTP/3 and HSTS preload.", "quote": "server: envoy … strict-transport-security: max-age=31536000; includeSubDomains; preload … alt-svc: h3=\":443\"; ma=86400", "sourceId": "S1", "label": "observed", "topic": "stack" },
+    { "id": "F1", "claim": "Dropbox terminates edge traffic with Envoy supporting HTTP/3 and HSTS.", "quote": "server: envoy … strict-transport-security: max-age=31536000; includeSubDomains … alt-svc: h3=\":443\"; ma=86400", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Dropbox response headers expose custom edge-routing telemetry including x-dropbox-response-origin and request tracing IDs.", "quote": "x-dropbox-response-origin: far_remote … x-dropbox-request-id: …", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F3", "claim": "Dropbox stores user files as immutable 4 MB content-addressed blocks inside Magic Pocket, its custom exabyte-scale erasure-coded storage system.", "sourceId": "S2", "label": "stated", "topic": "scale" },
     { "id": "F4", "claim": "Dropbox rewrote its cross-platform desktop sync engine (Nucleus) in Rust to handle filesystem edge cases, offline reconciliation and scale reliably.", "sourceId": "S3", "label": "stated", "topic": "stack" },

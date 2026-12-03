@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { calibration, listIndexRows } from "@/lib/repo";
+import { db } from "@/lib/db";
+import { toIndexRow } from "@/lib/index-row";
+import { calibration } from "@/lib/repo";
+import type { Teardown } from "@/lib/schema";
 import { categorySlug } from "@/lib/site";
-import { DirectoryClient } from "@/components/DirectoryClient";
+import { DirectoryClient, type DirectoryItem } from "@/components/DirectoryClient";
 import { Faq, JsonLd, faqJsonLd } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +25,21 @@ const HOME_FAQ = [
 ];
 
 export default async function HomePage() {
-  const [items, cal] = await Promise.all([listIndexRows(), calibration()]);
-  const categories = [...new Set(items.map((i) => i.category))];
+  const [c, cal] = await Promise.all([db(), calibration()]);
+  const rows = await c.execute("SELECT data, views FROM teardowns ORDER BY name ASC");
+  const items: DirectoryItem[] = rows.rows.map((row) => {
+    const t = JSON.parse(String(row.data)) as Teardown;
+    return {
+      ...toIndexRow(t, Number(row.views)),
+      mode: t.mode ?? "curated",
+    };
+  });
+
+  const curatedCount = items.filter((i) => i.mode === "curated").length;
+  const liveCount = items.filter((i) => i.mode === "llm").length;
+  const heuristicCount = items.filter((i) => i.mode === "heuristic").length;
+  const catalogItems = items.filter((i) => i.mode !== "heuristic");
+  const categories = [...new Set((catalogItems.length > 0 ? catalogItems : items).map((i) => i.category))];
 
   return (
     <>
@@ -51,8 +67,20 @@ export default async function HomePage() {
             </button>
           </form>
 
-          <div className="row tiny faint" style={{ marginTop: 14, gap: 16 }}>
-            <span><strong className="num">{items.length}</strong> teardowns indexed</span>
+          <div className="row tiny faint" style={{ marginTop: 14, gap: 12 }}>
+            <span><strong className="num">{curatedCount}</strong> curated teardowns</span>
+            {liveCount > 0 && (
+              <>
+                <span>·</span>
+                <span><strong className="num">{liveCount}</strong> live-analyzed</span>
+              </>
+            )}
+            {heuristicCount > 0 && (
+              <>
+                <span>·</span>
+                <span><strong className="num">{heuristicCount}</strong> heuristic draft{heuristicCount === 1 ? "" : "s"}</span>
+              </>
+            )}
             <span>·</span>
             <span><strong className="num">7</strong> deterministic axes</span>
             <span>·</span>
@@ -76,7 +104,7 @@ export default async function HomePage() {
             <h2 className="h2">Software blueprints</h2>
             <span className="tiny faint">Select any two rows to compare side by side</span>
           </div>
-          <DirectoryClient items={items} />
+          <DirectoryClient items={items} hideHeuristicByDefault />
         </div>
       </section>
 

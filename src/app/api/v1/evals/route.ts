@@ -8,6 +8,7 @@ export async function GET() {
   return NextResponse.json(report, {
     headers: {
       "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      "X-Rebuildable-Eval-Version": String(report.version),
     },
   });
 }

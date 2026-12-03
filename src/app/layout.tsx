@@ -3,6 +3,7 @@ import { Inter_Tight, Instrument_Serif, JetBrains_Mono } from "next/font/google"
 import Link from "next/link";
 import "./globals.css";
 import { SITE } from "@/lib/site";
+import { MobileNav } from "@/components/MobileNav";
 
 const sans = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight", display: "swap" });
 const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument-serif", display: "swap" });
@@ -46,7 +47,7 @@ function Header() {
           <Link href="/teardowns">Index</Link>
           <Link href="/compare">Compare</Link>
           <div className="nav-dd">
-            <button className="navlink" aria-haspopup="true">Tools ▾</button>
+            <button type="button" className="navlink" aria-haspopup="true">Tools ▾</button>
             <div className="nav-dd-menu" role="menu">
               <Link href="/tools/estimate" role="menuitem"><strong>Estimate calculator</strong><span>Team size, scope &amp; budget</span></Link>
               <Link href="/tools/fork-readiness" role="menuitem"><strong>GitHub fork-readiness</strong><span>Score any OSS repo (0–100)</span></Link>
@@ -60,8 +61,9 @@ function Header() {
           <Link href="/developers">API &amp; CLI</Link>
         </nav>
         <div className="header-cta">
-          <Link href="/watchlist" className="btn ghost sm">Watchlist</Link>
+          <Link href="/watchlist" className="btn ghost sm header-watchlist">Watchlist</Link>
           <Link href="/generate" className="btn accent sm">New teardown →</Link>
+          <MobileNav />
         </div>
       </div>
     </header>

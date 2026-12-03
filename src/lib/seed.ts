@@ -23,11 +23,10 @@ export async function seedMissing(c: Client) {
       continue;
     }
     const t = parsed.data;
-    const views = seededViews(t.slug);
     await c.execute({
       sql: `INSERT OR IGNORE INTO teardowns (slug,name,category,score,difficulty_index,data,version,views,created_at,updated_at)
             VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      args: [t.slug, t.name, t.category, overallScore(t), difficultyIndex(t), JSON.stringify(t), t.version, views, now, now],
+      args: [t.slug, t.name, t.category, overallScore(t), difficultyIndex(t), JSON.stringify(t), t.version, 0, now, now],
     });
     await c.execute({
       sql: `INSERT INTO teardown_versions (slug,version,data,changes,reason,created_at) VALUES (?,?,?,?,?,?)`,
@@ -38,8 +37,3 @@ export async function seedMissing(c: Client) {
 
 export const seedIfEmpty = seedMissing;
 
-function seededViews(slug: string) {
-  let h = 0;
-  for (const ch of slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return 200 + (h % 4800);
-}

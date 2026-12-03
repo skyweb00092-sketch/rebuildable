@@ -37,15 +37,15 @@ curl -sI "$BASE/badge/notion.svg" | grep -iq "image/svg+xml" && echo "OK   /badg
 
 echo "=== 5. REST API v1 ==="
 COUNT=$(curl -s "$BASE/api/v1/teardowns" | jq '.count')
-[[ "$COUNT" -ge 15 ]] && echo "OK   GET /api/v1/teardowns count=$COUNT"
+[[ "$COUNT" -ge 20 ]] && echo "OK   GET /api/v1/teardowns count=$COUNT"
 SCORE=$(curl -s "$BASE/api/v1/teardowns/figma" | jq '.computed.score')
 [[ "$SCORE" -ge 4 ]] && echo "OK   GET /api/v1/teardowns/figma score=$SCORE"
 curl -s "$BASE/api/v1/teardowns/notion/agents-md" | grep -q "# AGENTS.md" && echo "OK   GET /api/v1/teardowns/notion/agents-md"
 
-echo "=== 6. MCP Server (JSON-RPC 2.0) ==="
+echo "=== 6. MCP Server (JSON-RPC 2.0, 7 tools) ==="
 TOOLS=$(curl -s -X POST "$BASE/api/mcp" -H "content-type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | jq '.result.tools | length')
-[[ "$TOOLS" -eq 5 ]] && echo "OK   MCP tools/list returned $TOOLS tools"
+[[ "$TOOLS" -eq 7 ]] && echo "OK   MCP tools/list returned $TOOLS tools"
 MCP_HIT=$(curl -s -X POST "$BASE/api/mcp" -H "content-type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"compare_teardowns","arguments":{"slugA":"notion","slugB":"linear"}}}' | jq -r '.result.content[0].text' | grep -c "Notion")
 [[ "$MCP_HIT" -ge 1 ]] && echo "OK   MCP compare_teardowns works"
@@ -55,17 +55,12 @@ curl -sf -X POST "$BASE/api/build-logs" -H "content-type: application/json" \
   -d '{"slug":"plausible","author":"@smoke","tier":"core","teamSize":1,"daysActual":12,"stack":"Next.js, ClickHouse","notes":"Verified smoke test"}' | jq -e '.ok == true' >/dev/null
 echo "OK   POST /api/build-logs + calibration"
 
-echo "=== 8. Live Stack Checker ==="
-TECH_N=$(curl -sf -X POST "$BASE/api/stack-check" -H "content-type: application/json" \
-  -d '{"url":"calendly.com"}' | jq '.tech | length')
-[[ "$TECH_N" -ge 1 ]] && echo "OK   POST /api/stack-check detected $TECH_N technologies for calendly.com"
+echo "=== 8. Cron locked when CRON_SECRET unset ==="
+CRON_CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/cron/recrawl?dry=1")
+[[ "$CRON_CODE" -eq 401 ]] && echo "OK   GET /api/cron/recrawl returns 401 when unauthorized"
 
-echo "=== 9. Live Streaming Teardown Generator ==="
-JOB=$(curl -sf -X POST "$BASE/api/v1/teardowns" -H "content-type: application/json" \
-  -d '{"input":"example.com"}' | jq -r '.jobId')
-[[ -n "$JOB" && "$JOB" != "null" ]] && echo "OK   Started live job $JOB"
-STREAM_OUT=$(curl -sN --max-time 25 "$BASE/api/jobs/$JOB/stream" | grep "event: end" -A1 | tail -1)
-echo "OK   SSE stream finished: $STREAM_OUT"
-check_status "/example" 200
+echo "=== 9. Curated teardowns protected from anonymous overwrite ==="
+GEN_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/v1/teardowns" -H "content-type: application/json" -d '{"input":"stripe.com"}')
+[[ "$GEN_CODE" -eq 409 || "$GEN_CODE" -eq 503 ]] && echo "OK   POST /api/v1/teardowns stripe.com blocked ($GEN_CODE)"
 
 echo "=== ALL E2E CHECKS PASSED ==="

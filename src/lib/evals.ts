@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { TeardownSchema, type Fact, type Teardown } from "./schema";
-import { difficultyIndex, groundingRatio, lockInScore, overallScore, tierDays } from "./scoring";
+import { TeardownSchema, type Fact, type Source, type Teardown } from "./schema";
+import { citationStats, difficultyIndex, lockInScore, overallScore, tierDays } from "./scoring";
+import {
+  quoteOverlapRatio,
+  verifyGrounding,
+  verifyQuoteOverlap,
+  type GroundingSourceDoc,
+} from "./grounding";
+
+export { quoteOverlapRatio, verifyGrounding, verifyQuoteOverlap };
 
 /* ---------------- Types ---------------- */
 
@@ -20,7 +28,14 @@ export type EvalCaseResult = {
   portabilityScore: number | null;
   factCount: number;
   sourceCount: number;
+  sourceLinkedFacts: number;
+  sourceLinkedPct: number;
+  quoteBackedFacts: number;
+  quoteBackedPct: number;
+  inferredFacts: number;
+  /** Alias for quoteBackedFacts (honest verbatim quote coverage; never counts quoteless facts). */
   groundedFacts: number;
+  /** Alias for quoteBackedPct (honest verbatim quote coverage; never claims 100% without quotes). */
   groundedPct: number;
   danglingFactRefs: string[];
   danglingSourceRefs: string[];
@@ -60,18 +75,18 @@ export type GroundingStressSummary = {
   cases: GroundingStressResult[];
 };
 
-export type ModelBenchmarkRow = {
+export type ModelPricingEstimate = {
   provider: "google" | "anthropic" | "openai" | "heuristic";
   modelId: string;
   label: string;
-  source: "live" | "reference";
-  inputTokensPerTeardown: number;
-  outputTokensPerTeardown: number;
+  measured: false;
+  status: "unmeasured_pricing_estimate";
+  statusLabel: string;
+  assumedInputTokens: number;
+  assumedOutputTokens: number;
   inputPricePer1MUsd: number;
   outputPricePer1MUsd: number;
   estimatedCostUsd: number;
-  typicalLatencySec: number;
-  schemaCompliancePct: number;
   notes: string;
 };
 
@@ -79,9 +94,15 @@ export type CatalogEvalSummary = {
   totalTeardowns: number;
   schemaPassCount: number;
   schemaPassRate: number;
-  avgGroundedPct: number;
   totalFacts: number;
+  sourceLinkedFacts: number;
+  avgSourceLinkedPct: number;
+  quoteBackedFacts: number;
+  avgQuoteBackedPct: number;
+  /** Alias for quoteBackedFacts (honest quote-backed count). */
   groundedFacts: number;
+  /** Alias for avgQuoteBackedPct (honest quote-backed percentage). */
+  avgGroundedPct: number;
   totalSources: number;
   totalDanglingRefs: number;
   maxScoreVariance: number;
@@ -103,158 +124,141 @@ export type CatalogEvalSummary = {
 };
 
 export type EvalReport = {
-  version: number;
+  version: 2;
   generatedAt: string;
   catalog: CatalogEvalSummary;
   groundingStress: GroundingStressSummary;
-  modelBenchmarks: ModelBenchmarkRow[];
+  modelPricingEstimates: ModelPricingEstimate[];
 };
 
-/* ---------------- Citation Grounding Verifier ---------------- */
+/* ---------------- Unified Production Grounding Stress Suite ---------------- */
 
-const NEGATION_RE =
-  /\b(no|not|never|none|without|cannot|can't|doesn't|don't|isn't|aren't|won't|unavailable|unsupported|disabled)\b/i;
-
-function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w.length >= 3);
-}
-
-/** Token overlap ratio matching engine.ts (tokens >= 3 alphanumeric chars). */
-export function quoteOverlapRatio(quote: string, sourceText: string): number {
-  const src = sourceText.toLowerCase();
-  const tokens = tokenize(quote);
-  if (tokens.length === 0 || src.trim().length === 0) return 0;
-  const hits = tokens.filter((w) => src.includes(w)).length;
-  return hits / tokens.length;
-}
-
-/**
- * Verifies a quote against fetched source text using >= 45% token overlap
- * (matching engine.ts) plus a negation-polarity guard against flipped claims.
- */
-export function verifyQuoteOverlap(quote: string, sourceText: string): boolean {
-  const cleanQuote = quote.trim();
-  const cleanSource = sourceText.trim();
-  if (cleanQuote.length < 6 || cleanSource.length === 0) return false;
-
-  const normQuote = cleanQuote.toLowerCase().replace(/\s+/g, " ");
-  const normSource = cleanSource.toLowerCase().replace(/\s+/g, " ");
-
-  // Exact normalized substring match always passes.
-  if (normSource.includes(normQuote)) return true;
-
-  const ratio = quoteOverlapRatio(cleanQuote, cleanSource);
-  if (ratio < 0.45) return false;
-
-  // Compare negation polarity against the closest matching sentence/span in sourceText.
-  const spans = cleanSource
-    .split(/[.!?\n;]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-
-  let bestSpan = normSource;
-  let bestScore = -1;
-  for (const span of spans) {
-    const score = quoteOverlapRatio(cleanQuote, span);
-    if (score > bestScore) {
-      bestScore = score;
-      bestSpan = span.toLowerCase();
-    }
-  }
-
-  const quoteHasNegation = NEGATION_RE.test(normQuote);
-  const spanHasNegation = NEGATION_RE.test(bestSpan);
-  if (quoteHasNegation !== spanHasNegation) return false;
-
-  return true;
-}
-
-type VerifierInput = {
-  fact: Fact;
-  sources: Record<string, string>;
-  refs?: string[];
-  validFactIds?: string[];
-};
-
-function evaluateSingleFact(input: VerifierInput): { action: GroundingAction; overlap: number | null; detail: string } {
-  const { fact, sources, refs, validFactIds } = input;
-
-  if (refs && validFactIds) {
-    const validSet = new Set(validFactIds);
-    const cleaned = refs.filter((r) => validSet.has(r));
-    if (cleaned.length < refs.length) {
-      const removed = refs.filter((r) => !validSet.has(r));
-      return {
-        action: "strip_ref",
-        overlap: null,
-        detail: `Stripped dangling fact reference(s): ${removed.join(", ")}`,
-      };
-    }
-  }
-
-  if (fact.label === "inferred") {
-    return {
-      action: "passthrough",
-      overlap: null,
-      detail: "Already labelled inferred; passed through untouched.",
-    };
-  }
-
-  const srcText = fact.sourceId ? sources[fact.sourceId] : undefined;
-  if (!srcText) {
-    return {
-      action: "downgrade",
-      overlap: 0,
-      detail: fact.sourceId
-        ? `Source ${fact.sourceId} missing from fetched corpus; downgraded to inferred.`
-        : "No sourceId attached to non-inferred fact; downgraded to inferred.",
-    };
-  }
-
-  if (!fact.quote || fact.quote.trim().length < 6) {
-    return {
-      action: "fallback_keep",
-      overlap: null,
-      detail: `Valid source ${fact.sourceId} with no verbatim quote; preserved via source-level fallback.`,
-    };
-  }
-
-  const overlap = Math.round(quoteOverlapRatio(fact.quote, srcText) * 1000) / 1000;
-  const ok = verifyQuoteOverlap(fact.quote, srcText);
-  if (!ok) {
-    return {
-      action: "downgrade",
-      overlap,
-      detail:
-        overlap >= 0.45
-          ? `Negation polarity mismatch despite ${(overlap * 100).toFixed(0)}% token overlap; downgraded to inferred.`
-          : `Token overlap ${(overlap * 100).toFixed(0)}% below 45% threshold; downgraded to inferred.`,
-    };
-  }
-
+function makeTestTeardown(fact: Fact, sources: Source[], complianceRefs?: string[]): Teardown {
   return {
-    action: "keep",
-    overlap,
-    detail: `Verified against ${fact.sourceId} with ${(overlap * 100).toFixed(0)}% token overlap.`,
+    slug: "grounding-test",
+    name: "Grounding Test",
+    domain: "example.com",
+    url: "https://example.com",
+    category: "Other",
+    tagline: "Synthetic teardown fixture for grounding verifier tests.",
+    researchedAt: "2026-12-03",
+    version: 1,
+    confidence: "medium",
+    mode: "llm",
+    verdict: {
+      approach: "build",
+      headline: "Build focused core",
+      rationale: "Synthetic test fixture.",
+      bestFor: "Unit testing.",
+      notFor: "Production.",
+    },
+    dimensions: {
+      data: { score: 2, reason: "Test", evidence: [] },
+      integrations: { score: 2, reason: "Test", evidence: [] },
+      realtime: { score: 2, reason: "Test", evidence: [] },
+      compliance: { score: 2, reason: "Test", evidence: complianceRefs ?? [fact.id] },
+      domain: { score: 2, reason: "Test", evidence: [] },
+      frontend: { score: 2, reason: "Test", evidence: [] },
+      infra: { score: 2, reason: "Test", evidence: [] },
+    },
+    coreScope: "Test core scope.",
+    mvpScope: "Test mvp scope.",
+    biggestUncertainty: "Test uncertainty.",
+    components: [
+      { id: "c1", name: "Core 1", description: "Test", tier: "core", days: [1, 2], risk: "low" },
+      { id: "c2", name: "MVP 1", description: "Test", tier: "mvp", days: [2, 3], risk: "low" },
+      { id: "c3", name: "Parity 1", description: "Test", tier: "parity", days: [3, 4], risk: "low" },
+    ],
+    foundationDays: [1, 2],
+    hardProblems: [
+      { title: "Test problem", detail: "Test detail", type: "engineering", difficulty: "medium", evidence: [] },
+    ],
+    moat: [],
+    platforms: [],
+    stack: [
+      { layer: "Frontend", choice: "Next.js", label: "inferred", reason: "Test", evidence: [] },
+      { layer: "Database", choice: "PostgreSQL", label: "inferred", reason: "Test", evidence: [] },
+      { layer: "Edge", choice: "Cloudflare", label: "inferred", reason: "Test", evidence: [] },
+    ],
+    alternatives: [],
+    lockIn: {
+      export: { status: "unknown", note: "Test", evidence: [] },
+      api: { status: "unknown", note: "Test", evidence: [] },
+      planGated: { status: "unknown", note: "Test", evidence: [] },
+      openFormats: { status: "unknown", note: "Test", evidence: [] },
+    },
+    detectedTech: [],
+    sources,
+    facts: [fact],
+    gaps: [],
   };
 }
 
 /**
- * Runs 8 deterministic adversarial & boundary stress tests against the citation
- * grounding verifier and computes exact precision, recall, and catch rate.
+ * Runs 13 deterministic adversarial & boundary stress tests directly against the
+ * unified production `verifyGrounding()` verifier from `src/lib/grounding.ts`
+ * and computes exact precision, recall, and catch rate.
  */
 export function runGroundingStressTests(): GroundingStressSummary {
-  const sampleSources: Record<string, string> = {
-    S1: "server: cloudflare strict-transport-security: max-age=31536000; includeSubDomains; preload",
-    S2: "PostgreSQL database clusters run with automated daily backups and point-in-time recovery across AWS regions.",
-    S3: "Self-hosting is not supported on managed plans and there is no public GraphQL API available.",
-    S4: "Enterprise plan includes SAML SSO, SCIM provisioning, and workspace audit logs.",
-  };
+  const sampleDocs: GroundingSourceDoc[] = [
+    {
+      source: {
+        id: "S1",
+        url: "https://example.com/",
+        kind: "headers",
+        title: "HTTP response headers",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "server: cloudflare\nstrict-transport-security: max-age=31536000; includeSubDomains\nalt-svc: h3=\":443\"",
+    },
+    {
+      source: {
+        id: "S2",
+        url: "https://example.com/docs/database",
+        kind: "docs",
+        title: "Database architecture docs",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "PostgreSQL database clusters run with automated daily backups and point-in-time recovery across AWS regions.",
+    },
+    {
+      source: {
+        id: "S3",
+        url: "https://example.com/docs/api",
+        kind: "api",
+        title: "API & deployment FAQ",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "Self-hosting is not supported on managed plans and there is no public GraphQL API available.",
+    },
+    {
+      source: {
+        id: "S4",
+        url: "https://example.com/security",
+        kind: "security",
+        title: "Security & SSO overview",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "Business and Enterprise plans include SAML SSO, workspace security controls, and audit exports.",
+    },
+    {
+      source: {
+        id: "S5",
+        url: "https://example.com/pricing",
+        kind: "pricing",
+        title: "Plans and add-ons",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "Dedicated IPs are available as a $30/mo add-on on Scale plans with 99.9% uptime SLA and up to 500 webhooks.",
+    },
+  ];
+
+  const sampleSources = sampleDocs.map((d) => d.source);
 
   const specs: {
     id: string;
@@ -262,116 +266,52 @@ export function runGroundingStressTests(): GroundingStressSummary {
     scenario: string;
     isAdversarial: boolean;
     expectedAction: GroundingAction;
-    input: VerifierInput;
+    fact: Fact;
+    refs?: string[];
   }[] = [
     {
       id: "verbatim-quote-pass",
       name: "Verbatim quote pass",
-      scenario: "Observed fact cites S1 with exact HTTP header quote",
+      scenario: "Observed fact cites S1 (headers) with exact HTTP header quote",
       isAdversarial: false,
       expectedAction: "keep",
-      input: {
-        fact: {
-          id: "F1",
-          claim: "Served behind Cloudflare with HSTS preload enabled.",
-          quote: "server: cloudflare strict-transport-security: max-age=31536000",
-          sourceId: "S1",
-          label: "observed",
-          topic: "stack",
-        },
-        sources: sampleSources,
+      fact: {
+        id: "F1",
+        claim: "Served behind Cloudflare with HSTS enabled.",
+        quote: "server: cloudflare strict-transport-security: max-age=31536000",
+        sourceId: "S1",
+        label: "observed",
+        topic: "stack",
       },
     },
     {
-      id: "fabricated-quote-catch",
-      name: "Fabricated quote catch",
-      scenario: "Stated fact cites S2 but hallucinates an unrelated Rust/ClickHouse quote",
-      isAdversarial: true,
-      expectedAction: "downgrade",
-      input: {
-        fact: {
-          id: "F2",
-          claim: "Backend runs on ClickHouse written in Rust.",
-          quote: "Our custom Rust ClickHouse engine processes ten billion telemetry events per second",
-          sourceId: "S2",
-          label: "stated",
-          topic: "stack",
-        },
-        sources: sampleSources,
-      },
-    },
-    {
-      id: "missing-source-catch",
-      name: "Missing sourceId catch",
-      scenario: "Stated fact cites non-existent source S99 absent from fetched corpus",
-      isAdversarial: true,
-      expectedAction: "downgrade",
-      input: {
-        fact: {
-          id: "F3",
-          claim: "HIPAA BAA included on free tier.",
-          quote: "HIPAA BAA included on free tier",
-          sourceId: "S99",
-          label: "stated",
-          topic: "security",
-        },
-        sources: sampleSources,
+      id: "observed-short-header-token",
+      name: "Observed header token pass",
+      scenario: "Observed fact on headers source S1 cites matching short token 'cloudflare'",
+      isAdversarial: false,
+      expectedAction: "keep",
+      fact: {
+        id: "F2",
+        claim: "Edge traffic is fronted by Cloudflare.",
+        quote: "cloudflare",
+        sourceId: "S1",
+        label: "observed",
+        topic: "stack",
       },
     },
     {
       id: "partial-paraphrase-boundary",
       name: "Partial paraphrase boundary",
-      scenario: "Lightly paraphrased snippet from S2 above the 45% token-overlap threshold",
+      scenario: "Lightly paraphrased snippet from S2 above 55% meaningful overlap with contiguous phrase",
       isAdversarial: false,
       expectedAction: "keep",
-      input: {
-        fact: {
-          id: "F4",
-          claim: "Uses managed PostgreSQL clusters with daily backups.",
-          quote: "PostgreSQL clusters support automated daily backups with regional failover",
-          sourceId: "S2",
-          label: "stated",
-          topic: "scale",
-        },
-        sources: sampleSources,
-      },
-    },
-    {
-      id: "negation-handling",
-      name: "Negation polarity flip catch",
-      scenario: "Quote strips 'not'/'no' from S3 to invert meaning despite high token overlap",
-      isAdversarial: true,
-      expectedAction: "downgrade",
-      input: {
-        fact: {
-          id: "F5",
-          claim: "Self-hosting is supported with a public GraphQL API.",
-          quote: "Self-hosting is supported on managed plans with a public GraphQL API available",
-          sourceId: "S3",
-          label: "stated",
-          topic: "api",
-        },
-        sources: sampleSources,
-      },
-    },
-    {
-      id: "dangling-fact-ref-catch",
-      name: "Dangling fact ref catch",
-      scenario: "Dimension evidence array references non-existent fact ID F99",
-      isAdversarial: true,
-      expectedAction: "strip_ref",
-      input: {
-        fact: {
-          id: "F6",
-          claim: "Enterprise tier includes SAML SSO.",
-          quote: "Enterprise plan includes SAML SSO",
-          sourceId: "S4",
-          label: "stated",
-          topic: "security",
-        },
-        sources: sampleSources,
-        refs: ["F6", "F99"],
-        validFactIds: ["F1", "F6"],
+      fact: {
+        id: "F3",
+        claim: "Uses managed PostgreSQL clusters with daily backups.",
+        quote: "PostgreSQL clusters support automated daily backups with regional failover",
+        sourceId: "S2",
+        label: "stated",
+        topic: "scale",
       },
     },
     {
@@ -380,33 +320,148 @@ export function runGroundingStressTests(): GroundingStressSummary {
       scenario: "Fact already labelled inferred without sourceId stays untouched",
       isAdversarial: false,
       expectedAction: "passthrough",
-      input: {
-        fact: {
-          id: "F7",
-          claim: "Likely uses Redis queues for async background jobs.",
-          label: "inferred",
-          topic: "stack",
-        },
-        sources: sampleSources,
+      fact: {
+        id: "F4",
+        claim: "Likely uses Redis queues for async background jobs.",
+        label: "inferred",
+        topic: "stack",
       },
     },
     {
-      id: "empty-quote-fallback",
-      name: "Empty quote fallback",
-      scenario: "Observed metadata fact has valid S4 sourceId and empty quote string",
+      id: "empty-quote-observed-header",
+      name: "Empty-quote header fallback",
+      scenario: "Observed metadata fact citing headers source S1 with empty quote (e.g. header grade)",
       isAdversarial: false,
       expectedAction: "fallback_keep",
-      input: {
-        fact: {
-          id: "F8",
-          claim: "Security page lists enterprise SSO controls.",
-          quote: "",
-          sourceId: "S4",
-          label: "observed",
-          topic: "security",
-        },
-        sources: sampleSources,
+      fact: {
+        id: "F5",
+        claim: "Homepage HTTP security headers scored grade A.",
+        quote: "",
+        sourceId: "S1",
+        label: "observed",
+        topic: "security",
       },
+    },
+    {
+      id: "fabricated-quote-catch",
+      name: "Fabricated quote catch",
+      scenario: "Stated fact cites S2 but hallucinates an unrelated Rust/ClickHouse quote",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F6",
+        claim: "Backend runs on ClickHouse written in Rust.",
+        quote: "Our custom Rust ClickHouse engine processes ten billion telemetry events per second",
+        sourceId: "S2",
+        label: "stated",
+        topic: "stack",
+      },
+    },
+    {
+      id: "missing-source-catch",
+      name: "Missing sourceId catch",
+      scenario: "Stated fact cites non-existent source S99 absent from fetched corpus",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F7",
+        claim: "HIPAA BAA included on free tier.",
+        quote: "HIPAA BAA included on free tier",
+        sourceId: "S99",
+        label: "stated",
+        topic: "security",
+      },
+    },
+    {
+      id: "negation-handling",
+      name: "Negation polarity flip catch",
+      scenario: "Quote strips 'not'/'no' from S3 to invert meaning despite high token overlap",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F8",
+        claim: "Self-hosting is supported with a public GraphQL API.",
+        quote: "Self-hosting is supported on managed plans with a public GraphQL API available",
+        sourceId: "S3",
+        label: "stated",
+        topic: "api",
+      },
+    },
+    {
+      id: "restriction-polarity-catch",
+      name: "Restriction polarity catch",
+      scenario: "Quote injects 'enterprise-only' when S4 says Business and Enterprise include SAML SSO",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F9",
+        claim: "SAML SSO is restricted to Enterprise-only plans.",
+        quote: "Enterprise-only plans include SAML SSO and workspace security controls",
+        sourceId: "S4",
+        label: "stated",
+        topic: "security",
+      },
+    },
+    {
+      id: "short-quote-bypass-catch",
+      name: "Short-quote bypass catch",
+      scenario: "Stated fact cites S3 with 3-char token 'api' (closes old <6 char skip hole)",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F10",
+        claim: "Product exposes a full GraphQL API.",
+        quote: "api",
+        sourceId: "S3",
+        label: "stated",
+        topic: "api",
+      },
+    },
+    {
+      id: "unquoted-stated-fact-catch",
+      name: "Unquoted stated fact catch",
+      scenario: "Stated fact cites valid S4 with empty quote string — must downgrade to inferred",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F11",
+        claim: "SOC 2 Type II report is publicly downloadable without NDA.",
+        quote: "",
+        sourceId: "S4",
+        label: "stated",
+        topic: "security",
+      },
+    },
+    {
+      id: "numeric-price-mutation-catch",
+      name: "Numeric/price mutation catch",
+      scenario: "Stated fact mutates S5 price from $30/mo to $10/mo despite high word overlap",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F12",
+        claim: "Dedicated IPs cost $10/mo on Scale plans.",
+        quote: "Dedicated IPs are available as a $10/mo add-on on Scale plans",
+        sourceId: "S5",
+        label: "stated",
+        topic: "pricing",
+      },
+    },
+    {
+      id: "dangling-fact-ref-catch",
+      name: "Dangling fact ref catch",
+      scenario: "Dimension evidence array references non-existent fact ID F99 alongside valid F13",
+      isAdversarial: true,
+      expectedAction: "strip_ref",
+      fact: {
+        id: "F13",
+        claim: "Business and Enterprise plans include SAML SSO.",
+        quote: "Business and Enterprise plans include SAML SSO",
+        sourceId: "S4",
+        label: "stated",
+        topic: "security",
+      },
+      refs: ["F13", "F99"],
     },
   ];
 
@@ -418,9 +473,26 @@ export function runGroundingStressTests(): GroundingStressSummary {
   const isCatchAction = (a: GroundingAction) => a === "downgrade" || a === "strip_ref";
 
   const cases: GroundingStressResult[] = specs.map((spec) => {
-    const out = evaluateSingleFact(spec.input);
-    const passed = out.action === spec.expectedAction;
-    const actualCaught = isCatchAction(out.action);
+    const fixture = makeTestTeardown(spec.fact, sampleSources, spec.refs);
+    const verified = verifyGrounding(fixture, sampleDocs);
+    const factDetail = verified.details[0];
+
+    let actualAction: GroundingAction = factDetail?.action ?? "downgrade";
+    let detail = factDetail?.detail ?? "No verification detail returned.";
+    let overlapRatio: number | null = factDetail?.overlapRatio ?? null;
+
+    if (spec.refs) {
+      const remaining = verified.teardown.dimensions.compliance.evidence;
+      const removed = spec.refs.filter((r) => !remaining.includes(r));
+      if (verified.strippedRefs > 0 && removed.length > 0 && remaining.includes(spec.fact.id)) {
+        actualAction = "strip_ref";
+        overlapRatio = null;
+        detail = `Stripped dangling fact reference(s): ${removed.join(", ")} while preserving ${spec.fact.id}.`;
+      }
+    }
+
+    const passed = actualAction === spec.expectedAction;
+    const actualCaught = isCatchAction(actualAction);
 
     if (spec.isAdversarial) {
       if (actualCaught && passed) truePositives++;
@@ -436,10 +508,10 @@ export function runGroundingStressTests(): GroundingStressSummary {
       scenario: spec.scenario,
       isAdversarial: spec.isAdversarial,
       expectedAction: spec.expectedAction,
-      actualAction: out.action,
-      overlapRatio: out.overlap,
+      actualAction,
+      overlapRatio,
       passed,
-      detail: out.detail,
+      detail,
     };
   });
 
@@ -512,7 +584,8 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
   const portabilities: number[] = [];
   let unscoredPortability = 0;
   let totalFacts = 0;
-  let totalGroundedFacts = 0;
+  let totalSourceLinkedFacts = 0;
+  let totalQuoteBackedFacts = 0;
   let totalSources = 0;
   let totalDanglingRefs = 0;
   let maxScoreVariance = 0;
@@ -537,6 +610,11 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
         portabilityScore: null,
         factCount: 0,
         sourceCount: 0,
+        sourceLinkedFacts: 0,
+        sourceLinkedPct: 0,
+        quoteBackedFacts: 0,
+        quoteBackedPct: 0,
+        inferredFacts: 0,
         groundedFacts: 0,
         groundedPct: 0,
         danglingFactRefs: [],
@@ -577,8 +655,7 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
     const mvpDays = tierDays(t, "mvp");
     const parityDays = tierDays(t, "parity");
     const portabilityScore = lockInScore(t);
-    const groundedFacts = t.facts.filter((f) => f.label !== "inferred" && Boolean(f.sourceId)).length;
-    const groundedPct = Math.round(groundingRatio(t) * 1000) / 10;
+    const stats = citationStats(t);
     const scoreVariance = measureDeterministicVariance(t);
     const deterministicStable = scoreVariance === 0;
     const tierMonotonic = checkTierMonotonicity(t);
@@ -590,8 +667,9 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
     if (portabilityScore !== null) portabilities.push(portabilityScore);
     else unscoredPortability++;
 
-    totalFacts += t.facts.length;
-    totalGroundedFacts += groundedFacts;
+    totalFacts += stats.totalFacts;
+    totalSourceLinkedFacts += stats.sourceLinkedCount;
+    totalQuoteBackedFacts += stats.quoteBackedCount;
     totalSources += t.sources.length;
     totalDanglingRefs += danglingRefCount;
     maxScoreVariance = Math.max(maxScoreVariance, scoreVariance);
@@ -609,10 +687,15 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
       mvpDays,
       parityDays,
       portabilityScore,
-      factCount: t.facts.length,
+      factCount: stats.totalFacts,
       sourceCount: t.sources.length,
-      groundedFacts,
-      groundedPct,
+      sourceLinkedFacts: stats.sourceLinkedCount,
+      sourceLinkedPct: stats.sourceLinkedPct,
+      quoteBackedFacts: stats.quoteBackedCount,
+      quoteBackedPct: stats.quoteBackedPct,
+      inferredFacts: stats.inferredCount,
+      groundedFacts: stats.quoteBackedCount,
+      groundedPct: stats.quoteBackedPct,
       danglingFactRefs,
       danglingSourceRefs,
       danglingRefCount,
@@ -626,16 +709,22 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
   const totalTeardowns = results.length;
   const schemaPassCount = results.filter((r) => r.schemaValid).length;
   const tierMonotonicCount = results.filter((r) => r.tierMonotonic).length;
-  const avgGroundedPct =
-    totalFacts > 0 ? Math.round((totalGroundedFacts / totalFacts) * 1000) / 10 : 0;
+  const avgSourceLinkedPct =
+    totalFacts > 0 ? Math.round((totalSourceLinkedFacts / totalFacts) * 1000) / 10 : 0;
+  const avgQuoteBackedPct =
+    totalFacts > 0 ? Math.round((totalQuoteBackedFacts / totalFacts) * 1000) / 10 : 0;
 
   return {
     totalTeardowns,
     schemaPassCount,
     schemaPassRate: totalTeardowns > 0 ? Math.round((schemaPassCount / totalTeardowns) * 1000) / 10 : 0,
-    avgGroundedPct,
     totalFacts,
-    groundedFacts: totalGroundedFacts,
+    sourceLinkedFacts: totalSourceLinkedFacts,
+    avgSourceLinkedPct,
+    quoteBackedFacts: totalQuoteBackedFacts,
+    avgQuoteBackedPct,
+    groundedFacts: totalQuoteBackedFacts,
+    avgGroundedPct: avgQuoteBackedPct,
     totalSources,
     totalDanglingRefs,
     maxScoreVariance,
@@ -657,74 +746,77 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
   };
 }
 
-/* ---------------- Provider Calibration Profile ---------------- */
+/* ---------------- Transparent Published Per-Token Pricing Estimates ---------------- */
 
 function calcCostUsd(inputTokens: number, outputTokens: number, inPer1M: number, outPer1M: number): number {
   const raw = (inputTokens * inPer1M + outputTokens * outPer1M) / 1_000_000;
   return Math.round(raw * 10_000) / 10_000;
 }
 
+const UNMEASURED_LABEL = "Unmeasured · pricing estimate only (run live benchmark with API key)";
+
 /**
- * Calibration profile for Rebuildable's supported synthesis backends across a standard
- * 7-page public crawl (~32k chars / ~8,500 input tokens -> ~3,200 structured JSON output tokens).
- * Tagged `reference` unless measured live with a configured provider API key.
+ * Transparent published per-token pricing estimates for a typical ~32k-char crawl
+ * (~8,500 input tokens / ~3,200 structured JSON output tokens).
+ * Latency and live LLM schema compliance are NOT hard-coded or fabricated here;
+ * configure a provider API key to measure live runs.
  */
-export const MODEL_BENCHMARKS: ModelBenchmarkRow[] = [
+export const MODEL_PRICING_ESTIMATES: ModelPricingEstimate[] = [
   {
     provider: "google",
     modelId: "gemini-2.5-flash",
     label: "Gemini 2.5 Flash",
-    source: "reference",
-    inputTokensPerTeardown: 8500,
-    outputTokensPerTeardown: 3200,
+    measured: false,
+    status: "unmeasured_pricing_estimate",
+    statusLabel: UNMEASURED_LABEL,
+    assumedInputTokens: 8500,
+    assumedOutputTokens: 3200,
     inputPricePer1MUsd: 0.3,
     outputPricePer1MUsd: 2.5,
     estimatedCostUsd: calcCostUsd(8500, 3200, 0.3, 2.5),
-    typicalLatencySec: 4.8,
-    schemaCompliancePct: 100,
-    notes: "Default production provider; lowest latency on strict Zod structured output.",
+    notes: "Default provider when GOOGLE_GENERATIVE_AI_API_KEY is set. Published API list pricing only; latency & pass rate unmeasured offline.",
   },
   {
     provider: "anthropic",
     modelId: "claude-sonnet-4-5",
     label: "Claude Sonnet 4.5",
-    source: "reference",
-    inputTokensPerTeardown: 8500,
-    outputTokensPerTeardown: 3200,
+    measured: false,
+    status: "unmeasured_pricing_estimate",
+    statusLabel: UNMEASURED_LABEL,
+    assumedInputTokens: 8500,
+    assumedOutputTokens: 3200,
     inputPricePer1MUsd: 3.0,
     outputPricePer1MUsd: 15.0,
     estimatedCostUsd: calcCostUsd(8500, 3200, 3.0, 15.0),
-    typicalLatencySec: 9.2,
-    schemaCompliancePct: 100,
-    notes: "Deepest architecture & hard-problem reasoning; highest per-teardown token spend.",
+    notes: "Used when ANTHROPIC_API_KEY is set. Published API list pricing only; latency & pass rate unmeasured offline.",
   },
   {
     provider: "openai",
     modelId: "gpt-4o-mini",
     label: "GPT-4o mini",
-    source: "reference",
-    inputTokensPerTeardown: 8500,
-    outputTokensPerTeardown: 3200,
+    measured: false,
+    status: "unmeasured_pricing_estimate",
+    statusLabel: UNMEASURED_LABEL,
+    assumedInputTokens: 8500,
+    assumedOutputTokens: 3200,
     inputPricePer1MUsd: 0.15,
     outputPricePer1MUsd: 0.6,
     estimatedCostUsd: calcCostUsd(8500, 3200, 0.15, 0.6),
-    typicalLatencySec: 6.4,
-    schemaCompliancePct: 99,
-    notes: "Lowest-cost LLM option for high-volume catalog refreshes with strict JSON schema.",
+    notes: "Used when OPENAI_API_KEY is set. Published API list pricing only; latency & pass rate unmeasured offline.",
   },
   {
     provider: "heuristic",
     modelId: "heuristic-v1",
-    label: "Heuristic baseline",
-    source: "reference",
-    inputTokensPerTeardown: 0,
-    outputTokensPerTeardown: 0,
+    label: "Heuristic baseline (no LLM)",
+    measured: false,
+    status: "unmeasured_pricing_estimate",
+    statusLabel: "Local fallback · $0 API spend (no LLM synthesis)",
+    assumedInputTokens: 0,
+    assumedOutputTokens: 0,
     inputPricePer1MUsd: 0,
     outputPricePer1MUsd: 0,
     estimatedCostUsd: 0,
-    typicalLatencySec: 1.4,
-    schemaCompliancePct: 100,
-    notes: "Zero-key deterministic fallback from live headers, DNS, tech signatures & regex cues.",
+    notes: "Deterministic fallback when no API key is configured; inspects live headers, DNS, tech signatures and public pages only.",
   },
 ];
 
@@ -743,11 +835,11 @@ export function loadSeedTeardowns(cwd = process.cwd()): Teardown[] {
 export function runFullEval(cwd = process.cwd()): EvalReport {
   const teardowns = loadSeedTeardowns(cwd);
   return {
-    version: 1,
+    version: 2,
     generatedAt: new Date().toISOString(),
     catalog: evaluateCatalog(teardowns),
     groundingStress: runGroundingStressTests(),
-    modelBenchmarks: MODEL_BENCHMARKS,
+    modelPricingEstimates: MODEL_PRICING_ESTIMATES,
   };
 }
 
@@ -756,7 +848,13 @@ export function loadLatestEvalReport(cwd = process.cwd()): EvalReport {
   if (fs.existsSync(latestPath)) {
     try {
       const raw = JSON.parse(fs.readFileSync(latestPath, "utf8")) as EvalReport;
-      if (raw && raw.catalog && raw.groundingStress && Array.isArray(raw.modelBenchmarks)) {
+      if (
+        raw &&
+        raw.version === 2 &&
+        raw.catalog &&
+        raw.groundingStress &&
+        Array.isArray(raw.modelPricingEstimates)
+      ) {
         return raw;
       }
     } catch {

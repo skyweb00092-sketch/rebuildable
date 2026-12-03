@@ -1,57 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { createJob } from "@/lib/engine";
+import { listAllWatchedRepoNames, recordRepoSnapshot } from "@/lib/repo";
+import { analyzeGitHubRepo } from "@/lib/repo-analyzer";
 import { recordCronRun } from "@/lib/telemetry";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /**
- * Scheduled re-crawl cron endpoint (Vercel Cron or external scheduler).
- * Picks up to `limit` stalest watched (or indexed) products and queues fresh research jobs
- * so version diffs accumulate automatically over time.
+ * Scheduled weekly repo-watch cron endpoint (Vercel Cron or external scheduler).
+ * Fails closed: ALWAYS returns 401 when CRON_SECRET is unset or does not match Bearer token.
+ * Refreshes up to `limit` stalest watched GitHub repositories, records dated snapshots,
+ * and stores diffs (license, velocity, bus factor, release changes).
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const secret = process.env.CRON_SECRET?.trim();
+  const auth = req.headers.get("authorization");
+  if (!secret || auth !== `Bearer ${secret}`) {
+    return NextResponse.json(
+      { error: "Unauthorized: CRON_SECRET must be configured and supplied via Authorization: Bearer <secret>." },
+      { status: 401 },
+    );
+  }
+
+  const limit = Math.max(1, Math.min(5, Number(req.nextUrl.searchParams.get("limit") || 5)));
+  const dryRun = req.nextUrl.searchParams.get("dry") === "1";
+
+  const repos = await listAllWatchedRepoNames(limit);
+
+  if (dryRun) {
+    return NextResponse.json({ ok: true, dryRun: true, kind: "repo_watch", selected: repos });
+  }
+
+  const checked: { repo: string; score: number; license: string; diffCount: number }[] = [];
+  const errors: { repo: string; error: string }[] = [];
+
+  for (const repo of repos) {
+    try {
+      const report = await analyzeGitHubRepo(repo);
+      const snap = await recordRepoSnapshot(report);
+      checked.push({
+        repo: snap.repo,
+        score: snap.score,
+        license: snap.license,
+        diffCount: snap.diffs.length,
+      });
+    } catch (e) {
+      errors.push({ repo, error: e instanceof Error ? e.message : "Failed to refresh repo" });
     }
   }
 
-  const limit = Math.max(1, Math.min(5, Number(req.nextUrl.searchParams.get("limit") || 2)));
-  const dryRun = req.nextUrl.searchParams.get("dry") === "1";
+  const changedCount = checked.filter((c) => c.diffCount > 0).length;
+  const summary = checked.length
+    ? `Checked ${checked.length} watched repo(s); ${changedCount} had new diffs${errors.length ? ` (${errors.length} error(s))` : ""}`
+    : "No watched repositories eligible";
+  await recordCronRun("repo_watch", repos.length, changedCount, summary);
 
-  const c = await db();
-  // Prefer watched teardowns first, ordered by oldest updated_at
-  const watched = await c.execute({
-    sql: `SELECT t.slug, t.data, t.updated_at FROM teardowns t
-          LEFT JOIN watchlist w ON w.slug = t.slug
-          GROUP BY t.slug
-          ORDER BY COUNT(w.slug) DESC, t.updated_at ASC
-          LIMIT ?`,
-    args: [limit],
-  });
-
-  const targets = watched.rows.map((r) => {
-    const parsed = JSON.parse(String(r.data)) as { domain: string; name: string };
-    return { slug: String(r.slug), domain: parsed.domain, name: parsed.name, updatedAt: String(r.updated_at) };
-  });
-
-  if (dryRun) {
-    return NextResponse.json({ ok: true, dryRun: true, selected: targets });
-  }
-
-  const queued: { slug: string; jobId: string }[] = [];
-  for (const t of targets) {
-    const jobId = await createJob(t.domain);
-    queued.push({ slug: t.slug, jobId });
-  }
-
-  const summary = queued.length
-    ? `Queued ${queued.length} re-crawl job(s): ${queued.map((q) => q.slug).join(", ")}`
-    : "No targets eligible";
-  await recordCronRun("recrawl", targets.length, queued.length, summary);
-
-  return NextResponse.json({ ok: true, checked: targets.length, queued });
+  return NextResponse.json({ ok: true, kind: "repo_watch", checked, errors });
 }

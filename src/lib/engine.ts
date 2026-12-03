@@ -5,12 +5,13 @@ import { google } from "@ai-sdk/google";
 import { anthropic } from "@ai-sdk/anthropic";
 import { createOpenAI, openai } from "@ai-sdk/openai";
 import { db, nowIso } from "./db";
-import { upsertTeardown } from "./repo";
+import { checkDailyJobCap, isCuratedSlug, upsertTeardown } from "./repo";
 import { TeardownSchema, type Source, type Teardown, type Fact } from "./schema";
 import { extractReadableText, inspectDns, loadRobots, normalizeTargetUrl, safeFetch, type DnsSignals } from "./fetcher";
 import { detectFromSignals, gradeSecurityHeaders, type DetectedTech } from "./stack-detector";
 import { slugify } from "./site";
 import { recordStageMetric } from "./telemetry";
+import { verifyGrounding } from "./grounding";
 
 export type EngineStage = "resolve" | "robots" | "fetch" | "stack" | "analyze" | "ground" | "save" | "done" | "error";
 
@@ -78,20 +79,31 @@ function isRetryableError(err: unknown): boolean {
   return /timeout|abort|econnreset|enotfound|429|502|503|504|network|fetch failed/.test(msg);
 }
 
-export async function createJob(input: string): Promise<string> {
+export async function createJob(input: string, opts?: { allowCuratedOverwrite?: boolean }): Promise<string> {
+  const trimmed = input.trim();
+  const target = guessTargetUrl(trimmed);
+  const slug = slugify(target.hostname);
+  if (isCuratedSlug(slug) && !opts?.allowCuratedOverwrite) {
+    throw new Error(`Curated teardown "${slug}" is protected against anonymous overwrite.`);
+  }
+  const cap = await checkDailyJobCap();
+  if (!cap.allowed) {
+    throw new Error(`Global daily generation cap reached (${cap.limit}/day). Try again tomorrow.`);
+  }
+
   const id = crypto.randomUUID();
   const c = await db();
   const now = nowIso();
   const maxAttempts = 3;
   await c.execute({
-    sql: "INSERT INTO jobs (id, input, status, attempts, max_attempts, created_at, updated_at) VALUES (?, ?, 'queued', 1, ?, ?, ?)",
-    args: [id, input.trim(), maxAttempts, now, now],
+    sql: "INSERT INTO jobs (id, input, slug, status, attempts, max_attempts, created_at, updated_at) VALUES (?, ?, ?, 'queued', 1, ?, ?, ?)",
+    args: [id, trimmed, slug, maxAttempts, now, now],
   });
   (async () => {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await setJob(id, { attempts: attempt });
-        await runJob(id, input.trim());
+        await runJob(id, trimmed, opts);
         return;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -281,69 +293,8 @@ async function gatherPublicEvidence(jobId: string, target: URL): Promise<{
   };
 }
 
-/** Verify every observed/stated fact has a real sourceId and token overlap with that source; downgrade unverified facts to inferred. */
-function verifyGrounding(teardown: Teardown, docs: FetchedDoc[]): { teardown: Teardown; downgraded: number } {
-  const byId = new Map(docs.map((d) => [d.source.id, d.text.toLowerCase()]));
-  const validFactIds = new Set<string>();
-  let downgraded = 0;
-
-  const facts: Fact[] = teardown.facts.map((f, idx) => {
-    const id = f.id || `F${idx + 1}`;
-    validFactIds.add(id);
-    if (f.label === "inferred") return { ...f, id };
-    const srcText = f.sourceId ? byId.get(f.sourceId) : undefined;
-    if (!srcText) {
-      downgraded++;
-      return { ...f, id, label: "inferred", sourceId: undefined };
-    }
-    if (f.quote && f.quote.length >= 6) {
-      const tokens = f.quote
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, " ")
-        .trim()
-        .split(/\s+/)
-        .filter((w) => w.length >= 3);
-      if (tokens.length > 0) {
-        const hits = tokens.filter((w) => srcText.includes(w)).length;
-        if (hits / tokens.length < 0.45) {
-          downgraded++;
-          return { ...f, id, label: "inferred", quote: undefined };
-        }
-      }
-    }
-    return { ...f, id };
-  });
-
-  const cleanRefs = (refs: string[]) => refs.filter((r) => validFactIds.has(r));
-
-  const cleaned: Teardown = {
-    ...teardown,
-    sources: docs.map((d) => d.source),
-    facts,
-    dimensions: {
-      data: { ...teardown.dimensions.data, evidence: cleanRefs(teardown.dimensions.data.evidence) },
-      integrations: { ...teardown.dimensions.integrations, evidence: cleanRefs(teardown.dimensions.integrations.evidence) },
-      realtime: { ...teardown.dimensions.realtime, evidence: cleanRefs(teardown.dimensions.realtime.evidence) },
-      compliance: { ...teardown.dimensions.compliance, evidence: cleanRefs(teardown.dimensions.compliance.evidence) },
-      domain: { ...teardown.dimensions.domain, evidence: cleanRefs(teardown.dimensions.domain.evidence) },
-      frontend: { ...teardown.dimensions.frontend, evidence: cleanRefs(teardown.dimensions.frontend.evidence) },
-      infra: { ...teardown.dimensions.infra, evidence: cleanRefs(teardown.dimensions.infra.evidence) },
-    },
-    hardProblems: teardown.hardProblems.map((h) => ({ ...h, evidence: cleanRefs(h.evidence) })),
-    platforms: teardown.platforms.map((p) => ({ ...p, evidence: cleanRefs(p.evidence) })),
-    stack: teardown.stack.map((s) => {
-      const ev = cleanRefs(s.evidence);
-      return { ...s, evidence: ev, label: ev.length === 0 && s.label !== "inferred" ? "inferred" : s.label };
-    }),
-    lockIn: {
-      export: { ...teardown.lockIn.export, evidence: cleanRefs(teardown.lockIn.export.evidence) },
-      api: { ...teardown.lockIn.api, evidence: cleanRefs(teardown.lockIn.api.evidence) },
-      planGated: { ...teardown.lockIn.planGated, evidence: cleanRefs(teardown.lockIn.planGated.evidence) },
-      openFormats: { ...teardown.lockIn.openFormats, evidence: cleanRefs(teardown.lockIn.openFormats.evidence) },
-    },
-  };
-  return { teardown: cleaned, downgraded };
-}
+// Production grounding verification is provided by `verifyGrounding` imported from `./grounding`
+// (the exact same function validated by `pnpm eval`).
 
 /** Deterministic heuristic teardown when no LLM API key is configured. Uses real fetched public evidence! */
 function buildHeuristicTeardown(
@@ -498,12 +449,15 @@ function buildHeuristicTeardown(
   };
 }
 
-export async function runJob(jobId: string, input: string) {
+export async function runJob(jobId: string, input: string, opts?: { allowCuratedOverwrite?: boolean }) {
   await setJob(jobId, { status: "running" });
   await emit(jobId, "resolve", `Resolving target “${input}”`);
 
   const target = guessTargetUrl(input);
   const slug = slugify(target.hostname);
+  if (isCuratedSlug(slug) && !opts?.allowCuratedOverwrite) {
+    throw new Error(`Curated teardown "${slug}" is protected against anonymous overwrite.`);
+  }
   await setJob(jobId, { slug });
 
   const tFetch = Date.now();
@@ -585,6 +539,7 @@ ${corpus}`;
   const { teardown: saved, changes } = await upsertTeardown(
     teardown,
     prov.model ? `Live ${prov.provider} (${prov.modelId}) research` : "Live public-signal heuristic research",
+    opts,
   );
   await recordStageMetric({ jobId, stage: "save", durationMs: Date.now() - tSave, ok: true });
 

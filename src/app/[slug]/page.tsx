@@ -7,7 +7,6 @@ import { DIMENSIONS, type Teardown } from "@/lib/schema";
 import {
   DIFFICULTY_LABELS,
   fmtRange,
-  groundingRatio,
   lockInBreakdown,
   lockInLabel,
   lockInScore,
@@ -65,7 +64,16 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
   const parityDays = tierDays(t, "parity");
   const lock = lockInScore(t);
   const lockRows = lockInBreakdown(t);
-  const groundedPct = Math.round(groundingRatio(t) * 100);
+  const totalFacts = t.facts.length;
+  const sourceLinkedFacts = t.facts.filter((f) => Boolean(f.sourceId)).length;
+  const quotedFacts = t.facts.filter((f) => Boolean(f.sourceId && f.quote && f.quote.trim().length > 0)).length;
+  const sourceLabel = `${t.sources.length} ${t.sources.length === 1 ? "source" : "sources"}`;
+  const evidenceSummary =
+    totalFacts === 0
+      ? `${sourceLabel} · 0 facts`
+      : quotedFacts === totalFacts
+        ? `${sourceLabel} · ${quotedFacts}/${totalFacts} quoted`
+        : `${sourceLabel} · ${sourceLinkedFacts}/${totalFacts} source-linked · ${quotedFacts} quoted`;
   const prompt = buildKickoffPrompt(t);
   const agentsMd = buildAgentsMd(t);
   const badgeUrl = `${SITE.url}/badge/${t.slug}.svg`;
@@ -133,13 +141,20 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
               <header id="verdict">
                 <div className="row" style={{ gap: 14, alignItems: "center", marginBottom: 12 }}>
                   <MonoLogo name={t.name} size={44} />
-                  <div>
-                    <h1 className="h1">{t.name}</h1>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                      <h1 className="h1">{t.name}</h1>
+                      {t.mode === "heuristic" && (
+                        <span className="tag inferred" title="Generated from public page heuristics without full LLM verification">
+                          heuristic draft
+                        </span>
+                      )}
+                    </div>
                     <div className="tiny faint" style={{ marginTop: 2 }}>
                       <a href={t.url} target="_blank" rel="noopener noreferrer" className="link mono">{t.domain} ↗</a>
                       {" · "}{t.category}
                       {" · "}v{t.version}
-                      {" · "}{t.sources.length} sources ({groundedPct}% grounded)
+                      {" · "}{evidenceSummary}
                       {" · "}Researched {fmtDate(t.researchedAt)}
                     </div>
                   </div>
@@ -398,7 +413,9 @@ export default async function TeardownPage({ params }: { params: Promise<{ slug:
               <section id="evidence">
                 <div className="section-head">
                   <h2 className="h2">Sources &amp; evidence ({t.facts.length})</h2>
-                  <span className="tiny faint">Public pages only · respects robots.txt</span>
+                  <span className="tiny faint">
+                    {quotedFacts}/{totalFacts} verbatim quoted · {sourceLinkedFacts}/{totalFacts} source-linked · public pages only
+                  </span>
                 </div>
 
                 <div className="stack" style={{ "--gap": "24px" } as React.CSSProperties}>

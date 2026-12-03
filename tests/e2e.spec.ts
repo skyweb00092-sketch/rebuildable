@@ -1,14 +1,18 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Rebuildable end-to-end flows", () => {
-  test("home renders 20 SSR teardowns with 7-axis fingerprints, keyboard search, and Compare dock", async ({ page }) => {
+  test("home renders 20 SSR teardowns with 7-axis fingerprints, keyboard search, and Compare dock", async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
     await page.goto("/", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("How hard is it to rebuild any app?");
     await expect(page.locator("tbody tr")).toHaveCount(20);
-    await expect(page.locator(".fingerprint").first()).toBeVisible();
+    if (!isMobile) {
+      await expect(page.locator(".fingerprint").first()).toBeVisible();
+    } else {
+      await expect(page.locator("tbody tr").first()).toContainText(/\/5/);
+    }
 
     // Press `/` to focus filter input and narrow results
     await page.keyboard.press("/");
@@ -72,7 +76,7 @@ test.describe("Rebuildable end-to-end flows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("evals scorecard, fork-readiness tool, and status telemetry pages render cleanly without overflow", async ({ page }) => {
+  test("evals scorecard, fork-readiness tool, watchlist, and status telemetry pages render cleanly without overflow", async ({ page, isMobile }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
@@ -82,28 +86,44 @@ test.describe("Rebuildable end-to-end flows", () => {
       "/compare/figma-vs-linear",
       "/tools/stack-checker",
       "/tools/fork-readiness",
+      "/watchlist",
       "/evals",
       "/status",
       "/lock-in",
       "/developers",
     ];
     for (const route of routes) {
-      await page.goto(route);
+      await page.goto(route, { waitUntil: "domcontentloaded" });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `Horizontal overflow on ${route}`).toBeLessThanOrEqual(2);
     }
 
-    await page.goto("/evals");
+    if (isMobile) {
+      await page.goto("/", { waitUntil: "networkidle" });
+      const menuBtn = page.getByRole("button", { name: /menu/i });
+      await expect(menuBtn).toBeVisible();
+      await menuBtn.click();
+      await expect(page.locator("#mobile-nav-drawer")).toBeVisible();
+      await expect(page.locator("#mobile-nav-drawer")).toContainText("GitHub fork-readiness");
+      await expect(page.locator("#mobile-nav-drawer")).toContainText("Compare");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#mobile-nav-drawer")).toBeHidden();
+    }
+
+    await page.goto("/evals", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Evaluation scorecard/i);
     await expect(page.locator("body")).toContainText("100%");
 
-    await page.goto("/status");
+    await page.goto("/watchlist", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Repo watchlist/i);
+
+    await page.goto("/status", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/System status/i);
     await expect(page.locator("body")).toContainText("20 teardowns");
     expect(errors).toEqual([]);
   });
 
-  test("security headers, health, evals, twins, telemetry, cron dry-run, SVG badge, REST API & 7 MCP tools", async ({ request }) => {
+  test("security headers, health, evals, twins, redacted telemetry, locked cron (401), curated lock, SVG badge, REST API & 7 MCP tools", async ({ request }) => {
     // 1. Healthcheck
     const health = await request.get("/api/health");
     expect(health.status()).toBe(200);
@@ -124,13 +144,13 @@ test.describe("Rebuildable end-to-end flows", () => {
       expect(hdrs["x-frame-options"]).toBe("DENY");
     }
 
-    // 3. Evals API
+    // 3. Evals API (unified production verifier stress suite)
     const evalsRes = await request.get("/api/v1/evals");
     expect(evalsRes.status()).toBe(200);
     const evalsJson = await evalsRes.json();
     expect(evalsJson.catalog.schemaPassRate).toBe(100);
     expect(evalsJson.groundingStress.passRate).toBe(100);
-    expect(evalsJson.groundingStress.passed).toBe(8);
+    expect(evalsJson.groundingStress.passed).toBeGreaterThanOrEqual(12);
 
     // 4. Twins API
     const twinsRes = await request.get("/api/v1/teardowns/linear/twins");
@@ -138,31 +158,41 @@ test.describe("Rebuildable end-to-end flows", () => {
     const twinsJson = await twinsRes.json();
     expect(twinsJson.twins).toHaveLength(3);
 
-    // 5. Telemetry & Cron dry-run
+    // 5. Redacted Telemetry & Fail-Closed Cron (401 without CRON_SECRET)
     const telRes = await request.get("/api/v1/telemetry");
     expect(telRes.status()).toBe(200);
     const telJson = await telRes.json();
     expect(telJson.counts.teardowns).toBeGreaterThanOrEqual(20);
+    for (const j of telJson.recentJobs ?? []) {
+      expect(j.input).toBeUndefined();
+    }
 
     const cronRes = await request.get("/api/cron/recrawl?dry=1&limit=2");
-    expect(cronRes.status()).toBe(200);
-    const cronJson = await cronRes.json();
-    expect(cronJson.dryRun).toBe(true);
-    expect(cronJson.selected).toHaveLength(2);
+    expect(cronRes.status()).toBe(401);
 
-    // 6. SVG badge
+    // 6. Curated teardown protection (cannot overwrite curated Stripe anonymously)
+    const overwriteRes = await request.post("/api/v1/teardowns", {
+      data: { input: "stripe.com" },
+    });
+    expect([409, 503]).toContain(overwriteRes.status());
+    const stripeCheck = await request.get("/api/v1/teardowns/stripe");
+    expect(stripeCheck.status()).toBe(200);
+    const stripeJson = await stripeCheck.json();
+    expect(stripeJson.computed.score).toBe(5);
+
+    // 7. SVG badge
     const badge = await request.get("/badge/figma.svg");
     expect(badge.status()).toBe(200);
     expect(badge.headers()["content-type"]).toContain("image/svg+xml");
     expect(await badge.text()).toContain("Figma");
 
-    // 7. REST API v1
+    // 8. REST API v1
     const apiList = await request.get("/api/v1/teardowns?sort=hardest");
     expect(apiList.status()).toBe(200);
     const listJson = await apiList.json();
     expect(listJson.count).toBeGreaterThanOrEqual(20);
 
-    // 8. MCP JSON-RPC 2.0 (7 tools)
+    // 9. MCP JSON-RPC 2.0 (7 tools)
     const mcpList = await request.post("/api/mcp", {
       data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
     });

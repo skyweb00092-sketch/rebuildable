@@ -39,6 +39,12 @@ jobs:
       - name: Run clean-room starter CLI tests
         run: pnpm test:cli
 
+      - name: Run Fork-Readiness commercial gate fixture tests
+        run: pnpm test:fork-readiness
+
+      - name: Run SSRF, robots.txt & grounding security regression tests
+        run: pnpm test:security
+
       - name: TypeScript typecheck
         run: pnpm exec tsc --noEmit
 

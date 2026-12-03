@@ -5,11 +5,11 @@ import type { RepoReadinessReport } from "@/lib/repo-analyzer";
 
 const EXAMPLES = [
   "calcom/cal.com",
+  "n8n-io/n8n",
+  "hashicorp/terraform",
   "AppFlowy-IO/AppFlowy",
   "plausible/analytics",
-  "n8n-io/n8n",
   "penpot/penpot",
-  "nocodb/nocodb",
 ] as const;
 
 const LANG_COLORS = [
@@ -24,9 +24,12 @@ const LANG_COLORS = [
 
 type ReportWithCache = RepoReadinessReport & { cached?: boolean };
 
-function scoreColorClass(score: number): string {
-  if (score >= 75) return "d1";
-  if (score >= 55) return "d3";
+function scoreColorClass(report: RepoReadinessReport): string {
+  if (report.commercialGate?.restricted) {
+    return report.commercialGate.category === "strong_copyleft" ? "d4" : "d5";
+  }
+  if (report.score >= 75) return "d1";
+  if (report.score >= 55) return "d3";
   return "d5";
 }
 
@@ -53,11 +56,40 @@ function fmtDateShort(iso: string | null): string {
   });
 }
 
+function fmtCommitCount(count: number, capped?: boolean): string {
+  return capped || count >= 100 ? "100+" : String(count);
+}
+
+function includesWatchedRepo(payload: unknown, fullName: string): boolean {
+  if (!payload || typeof payload !== "object") return false;
+  const target = fullName.toLowerCase();
+  const data = payload as Record<string, unknown>;
+  const candidates: unknown[] = [];
+  if (Array.isArray(data.repos)) candidates.push(...data.repos);
+  if (Array.isArray(data.slugs)) candidates.push(...data.slugs);
+  if (Array.isArray(data.items)) candidates.push(...data.items);
+  return candidates.some((entry) => {
+    if (typeof entry === "string") {
+      const norm = entry.toLowerCase();
+      return norm === target || norm === `gh:${target}` || norm === `repo:${target}`;
+    }
+    if (entry && typeof entry === "object") {
+      const obj = entry as Record<string, unknown>;
+      const val = typeof obj.repo === "string" ? obj.repo : typeof obj.fullName === "string" ? obj.fullName : "";
+      return val.toLowerCase() === target;
+    }
+    return false;
+  });
+}
+
 export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string }) {
   const [repoInput, setRepoInput] = useState(initialRepo);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ReportWithCache | null>(null);
+  const [watching, setWatching] = useState(false);
+  const [watchBusy, setWatchBusy] = useState(false);
+  const [watchNotice, setWatchNotice] = useState<{ text: string; isError?: boolean } | null>(null);
   const autoRan = useRef(false);
 
   const analyze = useCallback(async (target: string, force = false) => {
@@ -66,6 +98,7 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
     setRepoInput(clean);
     setLoading(true);
     setError(null);
+    setWatchNotice(null);
     try {
       const res = await fetch("/api/repo-analyze", {
         method: "POST",
@@ -97,7 +130,70 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
     }
   }, [initialRepo, analyze]);
 
-  const verdictTone = report ? scoreColorClass(report.score) : "d3";
+  useEffect(() => {
+    if (!report?.fullName) {
+      setWatching(false);
+      setWatchNotice(null);
+      return;
+    }
+    let cancelled = false;
+    setWatching(false);
+    setWatchNotice(null);
+    fetch("/api/watchlist")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && includesWatchedRepo(d, report.fullName)) {
+          setWatching(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [report?.fullName]);
+
+  const handleWatchRepo = async () => {
+    if (!report || watchBusy) return;
+    setWatchBusy(true);
+    setWatchNotice(null);
+    try {
+      const res = await fetch("/api/watchlist", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ repo: report.fullName }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          typeof (payload as { error?: unknown })?.error === "string"
+            ? (payload as { error: string }).error
+            : "Could not save repository to watchlist.";
+        setWatchNotice({ text: msg, isError: true });
+        return;
+      }
+      const nextWatching =
+        typeof (payload as { watching?: unknown })?.watching === "boolean"
+          ? (payload as { watching: boolean }).watching
+          : true;
+      setWatching(nextWatching);
+      setWatchNotice({
+        text: nextWatching
+          ? `Watching ${report.fullName} for license and score changes.`
+          : `Removed ${report.fullName} from watchlist.`,
+      });
+    } catch {
+      setWatchNotice({ text: "Network error while updating watchlist.", isError: true });
+    } finally {
+      setWatchBusy(false);
+    }
+  };
+
+  const verdictTone = report ? scoreColorClass(report) : "d3";
+  const isGateRestricted = Boolean(report?.commercialGate?.restricted);
+  const isScoreCapped =
+    Boolean(report) &&
+    typeof report?.rawScore === "number" &&
+    report.rawScore > report.score;
 
   return (
     <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
@@ -129,7 +225,10 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
       <div className="row" style={{ gap: 6 }}>
         <span className="tiny faint">Examples:</span>
         {EXAMPLES.map((example) => {
-          const active = report?.fullName.toLowerCase() === example.toLowerCase();
+          const lower = example.toLowerCase();
+          const active =
+            report?.fullName.toLowerCase() === lower ||
+            report?.requestedRepo?.toLowerCase() === lower;
           return (
             <button
               key={example}
@@ -162,8 +261,32 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
                   {report.cached ? "cached" : "live"}
                 </span>
               </div>
+
+              {report.renamedFrom && (
+                <div
+                  className="tiny muted"
+                  role="status"
+                  style={{
+                    marginTop: 8,
+                    padding: "5px 10px",
+                    borderRadius: "var(--r-sm)",
+                    border: "1px solid var(--line)",
+                    background: "var(--surface-subtle)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span>Redirected from</span>
+                  <span className="mono" style={{ color: "var(--ink)" }}>{report.renamedFrom}</span>
+                  <span aria-hidden>→</span>
+                  <span className="mono" style={{ color: "var(--ink)" }}>{report.fullName}</span>
+                </div>
+              )}
+
               {report.description && (
-                <p className="small muted" style={{ marginTop: 4, maxWidth: "62ch" }}>
+                <p className="small muted" style={{ marginTop: 6, maxWidth: "62ch" }}>
                   {report.description}
                 </p>
               )}
@@ -178,23 +301,43 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
               </div>
             </div>
 
-            <div className="row" style={{ gap: 8, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => void analyze(report.fullName, true)}
-                disabled={loading}
-              >
-                Re-analyze
-              </button>
-              <a
-                href={report.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn ghost sm"
-              >
-                GitHub ↗
-              </a>
+            <div className="stack" style={{ "--gap": "6px", alignItems: "flex-end", flexShrink: 0 } as React.CSSProperties}>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className={`btn sm ${watching ? "accent" : "ghost"}`}
+                  onClick={() => void handleWatchRepo()}
+                  disabled={watchBusy}
+                  aria-pressed={watching}
+                >
+                  {watchBusy ? "Saving…" : watching ? "Watching repo" : "Watch repo"}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => void analyze(report.fullName, true)}
+                  disabled={loading}
+                >
+                  Re-analyze
+                </button>
+                <a
+                  href={report.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn ghost sm"
+                >
+                  GitHub ↗
+                </a>
+              </div>
+              {watchNotice && (
+                <span
+                  className="tiny"
+                  role="status"
+                  style={{ color: watchNotice.isError ? "var(--d5)" : "var(--ink-2)" }}
+                >
+                  {watchNotice.text}
+                </span>
+              )}
             </div>
           </div>
 
@@ -208,7 +351,10 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
                 {report.score}
                 <span className="small faint" style={{ fontWeight: 400 }}>/100</span>
               </div>
-              <div className="tiny faint">{report.verdict}</div>
+              <div className="tiny faint">
+                {report.verdict}
+                {isScoreCapped ? ` · capped from ${report.rawScore}` : ""}
+              </div>
             </div>
 
             <div className="stat-cell">
@@ -226,12 +372,38 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
                 <span className="small faint" style={{ fontWeight: 400 }}> / {fmtNumber(report.metrics.forks)}</span>
               </div>
               <div className="tiny faint">
-                {fmtNumber(report.metrics.openIssues)} open issues · {report.metrics.commitsLast30d} commits (30d)
+                {fmtNumber(report.metrics.openIssues)} open issues ·{" "}
+                {fmtCommitCount(report.metrics.commitsLast30d, report.metrics.commitsLast30dCapped)} commits (30d)
               </div>
             </div>
           </div>
 
-          <div className={`callout ${report.score < 55 ? "accent" : ""}`}>
+          {isGateRestricted && report.commercialGate && (
+            <div
+              className="callout accent"
+              role="note"
+              style={{
+                border: "1px solid var(--line-strong)",
+                borderLeft: `3px solid ${report.commercialGate.category === "strong_copyleft" ? "var(--d4)" : "var(--d5)"}`,
+              }}
+            >
+              <div className="row between" style={{ marginBottom: 4 }}>
+                <strong style={{ fontWeight: 500 }}>
+                  Commercial license gate · {report.commercialGate.headline}
+                </strong>
+                {report.commercialGate.scoreCap !== null && (
+                  <span className="tiny num muted">
+                    Max score {report.commercialGate.scoreCap}/100
+                  </span>
+                )}
+              </div>
+              <p className="small" style={{ color: "var(--ink-2)" }}>
+                {report.commercialGate.reason}
+              </p>
+            </div>
+          )}
+
+          <div className={`callout ${!isGateRestricted && report.score < 55 ? "accent" : ""}`}>
             <div className="row between" style={{ marginBottom: 4 }}>
               <strong style={{ fontWeight: 500 }}>{report.verdict}</strong>
               <span className="tiny mono faint">Analyzed {fmtDateShort(report.analyzedAt)}</span>
@@ -355,7 +527,7 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
                   <tr>
                     <td>Recent commit activity</td>
                     <td className="num" style={{ textAlign: "right" }}>
-                      {report.metrics.commitsLast30d} in last 30d ({report.metrics.commitsSampled} sampled)
+                      {fmtCommitCount(report.metrics.commitsLast30d, report.metrics.commitsLast30dCapped)} commits in last 30d
                     </td>
                   </tr>
                   <tr>

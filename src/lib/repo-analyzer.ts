@@ -1,10 +1,34 @@
 /**
  * GitHub Fork-Readiness Analyzer.
  * Fetches public GitHub REST API metadata and computes a deterministic
- * 0-100 Fork-Readiness score across 5 axes (each 0-20).
+ * 0-100 Fork-Readiness score across 5 axes (each 0-20), gated by a hard
+ * commercial license check.
  */
 
-export type ForkVerdict = "Strong fork candidate" | "Viable with caveats" | "High fork risk";
+export type ForkVerdict =
+  | "Strong fork candidate"
+  | "Viable with caveats"
+  | "High fork risk"
+  | "Restricted for commercial SaaS (copyleft)"
+  | "Blocked for commercial SaaS (source-available / unverified license)"
+  | "Verify license before commercial fork";
+
+export type LicenseCategory =
+  | "permissive"
+  | "weak_copyleft"
+  | "strong_copyleft"
+  | "source_available"
+  | "unverified"
+  | "none";
+
+export type CommercialGate = {
+  restricted: boolean;
+  category: LicenseCategory;
+  scoreCap: number | null;
+  verdictCap: ForkVerdict | null;
+  headline: string;
+  reason: string;
+};
 
 export type RepoAxisKey = "license" | "velocity" | "busFactor" | "adoption" | "hygiene";
 
@@ -26,14 +50,18 @@ export type RepoLanguageShare = {
 export type RepoReadinessReport = {
   owner: string;
   repo: string;
+  requestedRepo: string;
   fullName: string;
+  renamedFrom: string | null;
   url: string;
   description: string | null;
   homepage: string | null;
   topics: string[];
   score: number;
+  rawScore: number;
   verdict: ForkVerdict;
   rationale: string;
+  commercialGate: CommercialGate;
   axes: RepoReadinessAxis[];
   languages: RepoLanguageShare[];
   metrics: {
@@ -49,6 +77,7 @@ export type RepoReadinessReport = {
     createdAt: string | null;
     daysSinceLastPush: number | null;
     commitsLast30d: number;
+    commitsLast30dCapped: boolean;
     commitsSampled: number;
     topContributor: string | null;
     topContributorSharePct: number | null;
@@ -56,6 +85,42 @@ export type RepoReadinessReport = {
     latestRelease: { tag: string; publishedAt: string | null } | null;
   };
   analyzedAt: string;
+};
+
+export type RepoSignalsInput = {
+  requestedRepo?: string;
+  repo: {
+    full_name: string;
+    html_url?: string;
+    description?: string | null;
+    homepage?: string | null;
+    topics?: string[];
+    stargazers_count: number;
+    forks_count: number;
+    open_issues_count: number;
+    subscribers_count?: number;
+    watchers_count?: number;
+    default_branch?: string;
+    archived?: boolean;
+    has_issues?: boolean;
+    pushed_at?: string | null;
+    created_at?: string | null;
+    license: { key?: string; name?: string; spdx_id?: string } | null;
+  };
+  languages?: Record<string, number>;
+  contributors?: Array<{ login?: string; contributions?: number }>;
+  commits?: Array<{
+    commit?: {
+      author?: { date?: string };
+      committer?: { date?: string };
+    };
+  }>;
+  releases?: Array<{
+    tag_name?: string;
+    published_at?: string | null;
+    created_at?: string | null;
+  }>;
+  nowMs?: number;
 };
 
 export class RepoAnalyzerError extends Error {
@@ -253,8 +318,72 @@ async function fetchGitHubJson<T>(
 
 /* ---------------- Deterministic 5-axis scoring ---------------- */
 
-function scoreLicense(license: GhRepo["license"]): {
+function detectSourceAvailableLabel(rawSpdx: string, key: string, name: string): string | null {
+  const upper = rawSpdx.toUpperCase();
+  if (
+    upper === "BSL" ||
+    upper.startsWith("BSL-") ||
+    upper === "BUSL" ||
+    upper.startsWith("BUSL-") ||
+    key.startsWith("bsl") ||
+    key.startsWith("busl") ||
+    /\bbusiness source license\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "BUSL-1.1";
+  }
+  if (
+    upper === "SSPL" ||
+    upper.startsWith("SSPL-") ||
+    key.startsWith("sspl") ||
+    /\bserver side public license\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "SSPL";
+  }
+  if (
+    upper === "ELV2" ||
+    upper.startsWith("ELASTIC") ||
+    key.startsWith("elastic") ||
+    /\belastic license\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "ELv2";
+  }
+  if (
+    upper === "SUL" ||
+    upper.startsWith("SUL-") ||
+    key === "sul" ||
+    /\bsustainable use\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "SUL";
+  }
+  if (
+    /commons[\s-]?clause/i.test(rawSpdx) ||
+    /commons[\s-]?clause/i.test(name) ||
+    key.includes("commons-clause")
+  ) {
+    return "Commons Clause";
+  }
+  if (
+    upper === "FSL" ||
+    upper.startsWith("FSL-") ||
+    key.startsWith("fsl") ||
+    /\bfunctional source license\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "FSL";
+  }
+  if (
+    upper.startsWith("POLYFORM") ||
+    /\bpolyform\b/i.test(name) ||
+    /\bfair[\s-]?code\b/i.test(name) ||
+    /\bsource[\s-]?available\b/i.test(name)
+  ) {
+    return rawSpdx && upper !== "NOASSERTION" ? rawSpdx : name || "Source-Available";
+  }
+  return null;
+}
+
+function scoreLicense(license: RepoSignalsInput["repo"]["license"]): {
   axis: RepoReadinessAxis;
+  commercialGate: CommercialGate;
   spdx: string;
   name: string;
 } {
@@ -262,15 +391,26 @@ function scoreLicense(license: GhRepo["license"]): {
   const key = (license?.key ?? "").trim().toLowerCase();
   const name = (license?.name ?? "").trim();
   const upper = rawSpdx.toUpperCase();
+  const nameLower = name.toLowerCase();
 
-  if (!license || (!rawSpdx && !name)) {
+  // 1. Missing / null license — default copyright blocks commercial forking
+  if (!license || (!rawSpdx && !name && !key)) {
     return {
       spdx: "None",
       name: "No license detected",
+      commercialGate: {
+        restricted: true,
+        category: "none",
+        scoreCap: 59,
+        verdictCap: "Blocked for commercial SaaS (source-available / unverified license)",
+        headline: "No open-source license detected",
+        reason:
+          "Default copyright applies when no LICENSE file is present. You cannot legally fork or commercialize this codebase without written permission from the copyright holders.",
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
-        score: 4,
+        score: 0,
         max: 20,
         signal: "None",
         detail: "No LICENSE detected; default copyright prohibits commercial forking without explicit permission.",
@@ -278,6 +418,33 @@ function scoreLicense(license: GhRepo["license"]): {
     };
   }
 
+  // 2. Known source-available / proprietary-adjacent licenses (checked before NOASSERTION so name matches win)
+  const sourceAvailableSignal = detectSourceAvailableLabel(rawSpdx, key, name);
+  if (sourceAvailableSignal) {
+    const displayName = name && nameLower !== "other" ? name : `${sourceAvailableSignal} (source-available)`;
+    return {
+      spdx: sourceAvailableSignal,
+      name: displayName,
+      commercialGate: {
+        restricted: true,
+        category: "source_available",
+        scoreCap: 59,
+        verdictCap: "Blocked for commercial SaaS (source-available / unverified license)",
+        headline: `Source-available restriction (${sourceAvailableSignal})`,
+        reason: `${displayName} is not an OSI-approved open-source license and restricts competing commercial SaaS offerings. You must obtain a commercial license or build clean-room.`,
+      },
+      axis: {
+        key: "license",
+        label: "License permissiveness",
+        score: 2,
+        max: 20,
+        signal: sourceAvailableSignal,
+        detail: `${displayName} imposes commercial or production use restrictions; hard-gated for commercial SaaS forks.`,
+      },
+    };
+  }
+
+  // 3. Permissive OSI licenses (full 20/20, unrestricted)
   if (
     upper === "MIT" ||
     upper === "APACHE-2.0" ||
@@ -291,106 +458,197 @@ function scoreLicense(license: GhRepo["license"]): {
     key === "mit" ||
     key === "apache-2.0" ||
     key === "isc" ||
-    key.startsWith("bsd-")
+    key === "unlicense" ||
+    key === "0bsd" ||
+    key.startsWith("bsd-") ||
+    /\bmit license\b/i.test(name) ||
+    /\bapache license 2\.0\b/i.test(name) ||
+    /\bbsd [23]-clause\b/i.test(name) ||
+    /\bisc license\b/i.test(name) ||
+    /\bthe unlicense\b/i.test(name)
   ) {
+    const spdx = rawSpdx && upper !== "NOASSERTION" ? rawSpdx : name;
     return {
-      spdx: rawSpdx || name,
-      name: name || rawSpdx,
+      spdx,
+      name: name || spdx,
+      commercialGate: {
+        restricted: false,
+        category: "permissive",
+        scoreCap: null,
+        verdictCap: null,
+        headline: "Permissive commercial license",
+        reason: `${spdx} allows proprietary commercial SaaS forks with attribution and notice preservation.`,
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
         score: 20,
         max: 20,
-        signal: rawSpdx || name,
-        detail: `${rawSpdx || name} permits proprietary commercial forks with attribution and notice preservation.`,
+        signal: spdx,
+        detail: `${spdx} permits proprietary commercial forks with attribution and notice preservation.`,
       },
     };
   }
 
-  if (upper.startsWith("MPL-2.0") || key === "mpl-2.0") {
+  // 4. MPL-2.0 (permissive file-level copyleft, 17/20, no hard gate)
+  if (
+    upper.startsWith("MPL-2.0") ||
+    key === "mpl-2.0" ||
+    nameLower.includes("mozilla public license 2.0")
+  ) {
+    const spdx = rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "MPL-2.0";
     return {
-      spdx: rawSpdx || "MPL-2.0",
+      spdx,
       name: name || "Mozilla Public License 2.0",
+      commercialGate: {
+        restricted: false,
+        category: "permissive",
+        scoreCap: null,
+        verdictCap: null,
+        headline: "Permissive with file-level notice (MPL-2.0)",
+        reason:
+          "MPL-2.0 permits commercial SaaS forks: changes to existing MPL files remain open, while new proprietary files can stay closed-source.",
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
-        score: 15,
+        score: 17,
         max: 20,
-        signal: rawSpdx || "MPL-2.0",
-        detail: "File-level weak copyleft: modified MPL files stay open, new proprietary files can coexist.",
+        signal: spdx,
+        detail: "File-level weak copyleft: modified MPL files stay open, while new proprietary files can coexist.",
       },
     };
   }
 
-  if (upper.startsWith("LGPL") || key.startsWith("lgpl")) {
+  // 5. Weak copyleft (LGPL-*, 14/20, caution note without hard gate)
+  if (
+    upper.startsWith("LGPL") ||
+    key.startsWith("lgpl") ||
+    nameLower.includes("lesser general public license")
+  ) {
+    const spdx = rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "LGPL";
     return {
-      spdx: rawSpdx || name,
-      name: name || rawSpdx,
+      spdx,
+      name: name || "GNU Lesser General Public License",
+      commercialGate: {
+        restricted: false,
+        category: "weak_copyleft",
+        scoreCap: null,
+        verdictCap: null,
+        headline: "Caution: weak copyleft (LGPL)",
+        reason:
+          "Commercial products can link against LGPL code, but modifications to LGPL-licensed files must be published under LGPL.",
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
-        score: 12,
+        score: 14,
         max: 20,
-        signal: rawSpdx || name,
-        detail: "Library copyleft: commercial integration is allowed, but modifications to the library itself must be shared.",
+        signal: spdx,
+        detail: "Weak copyleft caution: commercial integration is allowed, but modifications to the library itself must be shared.",
       },
     };
   }
 
-  if (upper.startsWith("AGPL") || key.startsWith("agpl")) {
+  // 6. Strong network copyleft (AGPL-*, 4/20, hard gate cap <= 64)
+  if (
+    upper.startsWith("AGPL") ||
+    key.startsWith("agpl") ||
+    nameLower.includes("affero general public license")
+  ) {
+    const spdx = rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "AGPL";
     return {
-      spdx: rawSpdx || "AGPL",
+      spdx,
       name: name || "GNU Affero General Public License",
+      commercialGate: {
+        restricted: true,
+        category: "strong_copyleft",
+        scoreCap: 64,
+        verdictCap: "Restricted for commercial SaaS (copyleft)",
+        headline: `Strong network copyleft (${spdx})`,
+        reason:
+          "AGPL requires hosted SaaS forks to publish full source code of modifications to network users unless you purchase a separate commercial license.",
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
-        score: 8,
+        score: 4,
         max: 20,
-        signal: rawSpdx || "AGPL",
+        signal: spdx,
         detail: "Strong network copyleft: hosted SaaS forks must publish source modifications or buy a commercial license.",
       },
     };
   }
 
-  if (upper.startsWith("GPL") || key.startsWith("gpl")) {
+  // 7. Strong copyleft (GPL-*, 8/20, hard gate cap <= 64)
+  if (
+    upper.startsWith("GPL") ||
+    key.startsWith("gpl") ||
+    nameLower.includes("general public license")
+  ) {
+    const spdx = rawSpdx && upper !== "NOASSERTION" ? rawSpdx : "GPL";
     return {
-      spdx: rawSpdx || "GPL",
+      spdx,
       name: name || "GNU General Public License",
+      commercialGate: {
+        restricted: true,
+        category: "strong_copyleft",
+        scoreCap: 64,
+        verdictCap: "Restricted for commercial SaaS (copyleft)",
+        headline: `Strong copyleft (${spdx})`,
+        reason:
+          "GPL requires any distributed derivative work to remain GPL-licensed. Commercial SaaS forks require legal review around distribution boundaries and dual-licensing.",
+      },
       axis: {
         key: "license",
         label: "License permissiveness",
         score: 8,
         max: 20,
-        signal: rawSpdx || "GPL",
-        detail: "Strong copyleft: distributed forks must remain GPL; internal/SaaS use still requires careful legal review.",
+        signal: spdx,
+        detail: "Strong copyleft: distributed forks must remain GPL; commercial SaaS use requires legal review.",
       },
     };
   }
 
-  // BSL, BUSL, SSPL, Elastic, NOASSERTION / Custom
-  const displaySpdx = rawSpdx === "NOASSERTION" || !rawSpdx ? "Custom / Other" : rawSpdx;
+  // 8. NOASSERTION / OTHER / unrecognized custom license — hard gate cap <= 59
+  const isNoAssertion = upper === "NOASSERTION" || upper === "OTHER" || key === "other" || !rawSpdx;
+  const displaySpdx = upper === "NOASSERTION" ? "NOASSERTION" : rawSpdx || "Custom / Other";
+  const displayName =
+    name && nameLower !== "other" ? name : "Unverified or custom license (NOASSERTION)";
   return {
     spdx: displaySpdx,
-    name: name || "Custom or source-available license",
+    name: displayName,
+    commercialGate: {
+      restricted: true,
+      category: "unverified",
+      scoreCap: 59,
+      verdictCap: "Verify license before commercial fork",
+      headline: isNoAssertion
+        ? "Unverified / non-standard license (NOASSERTION)"
+        : `Unverified license (${displaySpdx})`,
+      reason:
+        "GitHub could not match this repository to a standard OSI-approved license (often Sustainable Use, BSL, dual-license, or custom commercial terms). Read LICENSE before building a commercial fork.",
+    },
     axis: {
       key: "license",
       label: "License permissiveness",
-      score: 4,
+      score: isNoAssertion ? 2 : 4,
       max: 20,
       signal: displaySpdx,
-      detail: `${name || displaySpdx} is custom or source-available (e.g. BSL/SSPL/commercial clauses); verify commercial fork rights.`,
+      detail: `${displayName} is custom, source-available, or unverified; inspect LICENSE directly before commercial use.`,
     },
   };
 }
 
 function scoreVelocity(
-  repo: GhRepo,
+  repo: RepoSignalsInput["repo"],
   commits: GhCommit[],
   nowMs: number,
 ): {
   axis: RepoReadinessAxis;
   daysSinceLastPush: number | null;
   commitsLast30d: number;
+  commitsLast30dCapped: boolean;
 } {
   const commitDates = commits
     .map((c) => c.commit?.committer?.date ?? c.commit?.author?.date ?? null)
@@ -411,6 +669,7 @@ function scoreVelocity(
 
   const commitsLast30d = commitDates.filter((ms) => nowMs - ms <= 30 * 86_400_000).length;
   const commitsLast90d = commitDates.filter((ms) => nowMs - ms <= 90 * 86_400_000).length;
+  const commitsLast30dCapped = commitsLast30d >= 100;
 
   let recencyPts = 0;
   if (daysSinceLastPush !== null) {
@@ -422,11 +681,12 @@ function scoreVelocity(
   }
 
   let freqPts = 0;
-  if (commitsLast30d >= 20) freqPts = 10;
-  else if (commitsLast30d >= 10) freqPts = 8;
-  else if (commitsLast30d >= 4) freqPts = 6;
-  else if (commitsLast90d >= 10) freqPts = 5;
-  else if (commitsLast90d >= 3) freqPts = 3;
+  if (commitsLast30d >= 30) freqPts = 10;
+  else if (commitsLast30d >= 15) freqPts = 8;
+  else if (commitsLast30d >= 5) freqPts = 6;
+  else if (commitsLast30d >= 1) freqPts = 4;
+  else if (commitsLast90d >= 10) freqPts = 3;
+  else if (commitsLast90d >= 3) freqPts = 2;
   else if (commitDates.length > 0) freqPts = 1;
 
   let score = Math.min(20, recencyPts + freqPts);
@@ -441,19 +701,23 @@ function scoreVelocity(
           ? "pushed 1d ago"
           : `pushed ${daysSinceLastPush}d ago`;
 
+  const commitCountLabel = commitsLast30dCapped ? "100+" : String(commitsLast30d);
   const detail = repo.archived
     ? `Archived repository (${pushText}); no upstream bugfixes or security patches will land.`
-    : `${commitsLast30d} of last ${commits.length} commits landed in the past 30 days (${pushText}).`;
+    : commitsLast30dCapped
+      ? `100+ commits landed in the past 30 days (GitHub page cap; ${pushText}).`
+      : `${commitsLast30d} ${commitsLast30d === 1 ? "commit" : "commits"} landed in the past 30 days (${pushText}).`;
 
   return {
     daysSinceLastPush,
     commitsLast30d,
+    commitsLast30dCapped,
     axis: {
       key: "velocity",
       label: "Commit velocity",
       score,
       max: 20,
-      signal: repo.archived ? "Archived" : `${commitsLast30d} commits / 30d`,
+      signal: repo.archived ? "Archived" : `${commitCountLabel} commits / 30d`,
       detail,
     },
   };
@@ -537,7 +801,7 @@ function scoreAdoption(stars: number, forks: number): RepoReadinessAxis {
   };
 }
 
-function scoreHygiene(repo: GhRepo, releases: GhRelease[]): {
+function scoreHygiene(repo: RepoSignalsInput["repo"], releases: GhRelease[]): {
   axis: RepoReadinessAxis;
   latestRelease: { tag: string; publishedAt: string | null } | null;
 } {
@@ -580,8 +844,9 @@ function scoreHygiene(repo: GhRepo, releases: GhRelease[]): {
     checks.push("no tagged releases");
   }
 
+  const hasIssues = repo.has_issues ?? true;
   const ratio = repo.open_issues_count / Math.max(repo.stargazers_count, 20);
-  if (!repo.has_issues) {
+  if (!hasIssues) {
     score += 2;
     checks.push("issues disabled");
   } else if (ratio <= 0.03) {
@@ -648,22 +913,19 @@ function computeLanguages(raw: Record<string, number>): RepoLanguageShare[] {
 function buildVerdictAndRationale(
   fullName: string,
   score: number,
+  rawScore: number,
   axes: RepoReadinessAxis[],
   archived: boolean,
-  licenseSpdx: string,
+  commercialGate: CommercialGate,
 ): { verdict: ForkVerdict; rationale: string } {
-  const verdict: ForkVerdict =
-    score >= 75 ? "Strong fork candidate" : score >= 55 ? "Viable with caveats" : "High fork risk";
-
   const sorted = [...axes].sort((a, b) => b.score - a.score);
   const strongest = sorted[0];
   const weakest = sorted[sorted.length - 1];
 
   const caveats: string[] = [];
   if (archived) caveats.push("the repository is archived");
-  const licenseAxis = axes.find((a) => a.key === "license");
-  if (licenseAxis && licenseAxis.score <= 8) {
-    caveats.push(`its ${licenseSpdx} license restricts closed-source SaaS forks`);
+  if (commercialGate.category === "weak_copyleft") {
+    caveats.push("modifications to LGPL-licensed files must remain open-source");
   }
   const busAxis = axes.find((a) => a.key === "busFactor");
   if (busAxis && busAxis.score <= 10) {
@@ -673,6 +935,20 @@ function buildVerdictAndRationale(
   if (velAxis && velAxis.score <= 8 && !archived) {
     caveats.push("upstream commit velocity has slowed");
   }
+
+  // Hard commercial license gate: never emit "Strong fork candidate" when restricted
+  if (commercialGate.restricted && commercialGate.verdictCap) {
+    const capNote =
+      rawScore > score ? ` (capped from ${rawScore}/100 by the commercial license gate)` : "";
+    const extraRisk = caveats.length > 0 ? ` Additional technical risk: ${caveats[0]}.` : "";
+    return {
+      verdict: commercialGate.verdictCap,
+      rationale: `${fullName} scores ${score}/100${capNote}. ${commercialGate.reason}${extraRisk}`,
+    };
+  }
+
+  const verdict: ForkVerdict =
+    score >= 75 ? "Strong fork candidate" : score >= 55 ? "Viable with caveats" : "High fork risk";
 
   if (verdict === "Strong fork candidate") {
     const caveatClause =
@@ -712,60 +988,24 @@ function fmtCompact(n: number): string {
   return String(n);
 }
 
-/* ---------------- Main analyzer ---------------- */
+/* ---------------- Pure deterministic scorer ---------------- */
 
-export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessReport> {
-  const parsed = parseGitHubRepo(input);
-  if (!parsed) {
-    throw new RepoAnalyzerError(
-      'Enter a valid GitHub repository such as "calcom/cal.com" or "https://github.com/calcom/cal.com".',
-      400,
-    );
-  }
+export function scoreRepoSignals(input: RepoSignalsInput): RepoReadinessReport {
+  const nowMs = input.nowMs ?? Date.now();
+  const repoData = input.repo;
+  const fullName = repoData.full_name.trim();
+  const [ownerPart, repoPart] = fullName.split("/");
+  const requestedRepo = (input.requestedRepo?.trim() || fullName).replace(/^\/+|\/+$/g, "");
+  const renamedFrom =
+    requestedRepo.toLowerCase() !== fullName.toLowerCase() ? requestedRepo : null;
 
-  const { owner, repo } = parsed;
-  const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-
-  // Fetch primary repo first so 404 / rate limits fail fast without wasting 4 extra calls
-  const repoData = await fetchGitHubJson<GhRepo>(base, {
-    required: true,
-    fallback: null as unknown as GhRepo,
-    owner,
-    repo,
-  });
-
-  const [languagesRaw, contributorsRaw, commitsRaw, releasesRaw] = await Promise.all([
-    fetchGitHubJson<Record<string, number>>(`${base}/languages`, {
-      required: false,
-      fallback: {},
-      owner,
-      repo,
-    }),
-    fetchGitHubJson<GhContributor[]>(`${base}/contributors?per_page=10`, {
-      required: false,
-      fallback: [],
-      owner,
-      repo,
-    }),
-    fetchGitHubJson<GhCommit[]>(`${base}/commits?per_page=30`, {
-      required: false,
-      fallback: [],
-      owner,
-      repo,
-    }),
-    fetchGitHubJson<GhRelease[]>(`${base}/releases?per_page=5`, {
-      required: false,
-      fallback: [],
-      owner,
-      repo,
-    }),
-  ]);
-
-  const nowMs = Date.now();
-  const contributors = Array.isArray(contributorsRaw) ? contributorsRaw : [];
-  const commits = Array.isArray(commitsRaw) ? commitsRaw : [];
-  const releases = Array.isArray(releasesRaw) ? releasesRaw : [];
-  const languagesObj = languagesRaw && typeof languagesRaw === "object" && !Array.isArray(languagesRaw) ? languagesRaw : {};
+  const contributors = Array.isArray(input.contributors) ? input.contributors : [];
+  const commits = Array.isArray(input.commits) ? input.commits : [];
+  const releases = Array.isArray(input.releases) ? input.releases : [];
+  const languagesObj =
+    input.languages && typeof input.languages === "object" && !Array.isArray(input.languages)
+      ? input.languages
+      : {};
 
   const lic = scoreLicense(repoData.license);
   const vel = scoreVelocity(repoData, commits, nowMs);
@@ -774,27 +1014,36 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
   const hygiene = scoreHygiene(repoData, releases);
 
   const axes: RepoReadinessAxis[] = [lic.axis, vel.axis, bus.axis, adoptionAxis, hygiene.axis];
-  const score = axes.reduce((sum, a) => sum + a.score, 0);
-  const fullName = repoData.full_name || `${owner}/${repo}`;
+  const rawScore = axes.reduce((sum, a) => sum + a.score, 0);
+  const score =
+    lic.commercialGate.scoreCap !== null
+      ? Math.min(rawScore, lic.commercialGate.scoreCap)
+      : rawScore;
+
   const { verdict, rationale } = buildVerdictAndRationale(
     fullName,
     score,
+    rawScore,
     axes,
     Boolean(repoData.archived),
-    lic.spdx,
+    lic.commercialGate,
   );
 
   return {
-    owner: fullName.split("/")[0] || owner,
-    repo: fullName.split("/")[1] || repo,
+    owner: ownerPart || requestedRepo.split("/")[0] || "",
+    repo: repoPart || requestedRepo.split("/")[1] || "",
+    requestedRepo,
     fullName,
-    url: repoData.html_url || `https://github.com/${owner}/${repo}`,
+    renamedFrom,
+    url: repoData.html_url || `https://github.com/${fullName}`,
     description: repoData.description ?? null,
     homepage: repoData.homepage?.trim() || null,
     topics: Array.isArray(repoData.topics) ? repoData.topics.slice(0, 8) : [],
     score,
+    rawScore,
     verdict,
     rationale,
+    commercialGate: lic.commercialGate,
     axes,
     languages: computeLanguages(languagesObj),
     metrics: {
@@ -810,6 +1059,7 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
       createdAt: repoData.created_at ?? null,
       daysSinceLastPush: vel.daysSinceLastPush,
       commitsLast30d: vel.commitsLast30d,
+      commitsLast30dCapped: vel.commitsLast30dCapped,
       commitsSampled: commits.length,
       topContributor: bus.topContributor,
       topContributorSharePct: bus.topSharePct,
@@ -818,4 +1068,80 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
     },
     analyzedAt: new Date(nowMs).toISOString(),
   };
+}
+
+/* ---------------- Main analyzer ---------------- */
+
+export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessReport> {
+  const parsed = parseGitHubRepo(input);
+  if (!parsed) {
+    throw new RepoAnalyzerError(
+      'Enter a valid GitHub repository such as "calcom/cal.com" or "https://github.com/calcom/cal.com".',
+      400,
+    );
+  }
+
+  const { owner, repo } = parsed;
+  const requestedRepo = `${owner}/${repo}`;
+  const initialBase = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+  // Fetch primary repo first so 404 / rate limits fail fast without wasting 4 extra calls
+  const repoData = await fetchGitHubJson<GhRepo>(initialBase, {
+    required: true,
+    fallback: null as unknown as GhRepo,
+    owner,
+    repo,
+  });
+
+  const canonicalFullName = repoData.full_name || requestedRepo;
+  const [canonOwner, canonRepo] = canonicalFullName.split("/");
+  const targetOwner = canonOwner || owner;
+  const targetRepo = canonRepo || repo;
+  const canonBase = `https://api.github.com/repos/${encodeURIComponent(targetOwner)}/${encodeURIComponent(targetRepo)}`;
+
+  const nowMs = Date.now();
+  const since30dIso = new Date(nowMs - 30 * 86_400_000).toISOString();
+
+  const [languagesRaw, contributorsRaw, commitsRaw, releasesRaw] = await Promise.all([
+    fetchGitHubJson<Record<string, number>>(`${canonBase}/languages`, {
+      required: false,
+      fallback: {},
+      owner: targetOwner,
+      repo: targetRepo,
+    }),
+    fetchGitHubJson<GhContributor[]>(`${canonBase}/contributors?per_page=10`, {
+      required: false,
+      fallback: [],
+      owner: targetOwner,
+      repo: targetRepo,
+    }),
+    fetchGitHubJson<GhCommit[]>(
+      `${canonBase}/commits?since=${encodeURIComponent(since30dIso)}&per_page=100`,
+      {
+        required: false,
+        fallback: [],
+        owner: targetOwner,
+        repo: targetRepo,
+      },
+    ),
+    fetchGitHubJson<GhRelease[]>(`${canonBase}/releases?per_page=5`, {
+      required: false,
+      fallback: [],
+      owner: targetOwner,
+      repo: targetRepo,
+    }),
+  ]);
+
+  return scoreRepoSignals({
+    requestedRepo,
+    repo: {
+      ...repoData,
+      full_name: canonicalFullName,
+    },
+    languages: languagesRaw,
+    contributors: contributorsRaw,
+    commits: commitsRaw,
+    releases: releasesRaw,
+    nowMs,
+  });
 }

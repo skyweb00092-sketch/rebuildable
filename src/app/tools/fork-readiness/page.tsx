@@ -6,17 +6,17 @@ import { Faq, JsonLd, faqJsonLd } from "@/components/ui";
 export const metadata: Metadata = {
   title: "GitHub fork-readiness analyzer",
   description:
-    "Score any public GitHub repository from 0 to 100 across license permissiveness, commit velocity, bus factor, community adoption, and maintenance hygiene.",
+    "Score any public GitHub repository from 0 to 100 across commercial license gating, 30-day commit velocity, bus factor, community adoption, and maintenance hygiene.",
 };
 
 const FAQ = [
   {
     q: "How is the 0–100 Fork-Readiness score calculated?",
-    a: "It sums five deterministic 20-point axes from live GitHub REST metadata: license permissiveness (MIT/Apache/BSD/ISC = 20 down to BSL/SSPL/Custom/None = 4), commit velocity (recency of last push and 30-day commit cadence), bus factor (top contributor share among top-10 contributors), log-scaled community adoption (stars and forks), and maintenance hygiene (active status, description, license, tagged releases, and open-issues-to-stars ratio).",
+    a: "It sums five deterministic 20-point axes from live GitHub REST metadata: license permissiveness (MIT/Apache/BSD/ISC = 20, MPL-2.0 = 17, LGPL = 14, GPL = 8, AGPL = 4, source-available/unverified = 2, no license = 0), true 30-day commit velocity (up to 100+ commits/30d), bus factor (top contributor share among top-10 contributors), log-scaled community adoption (stars and forks), and maintenance hygiene (active status, description, license, tagged releases, and open-issues-to-stars ratio).",
   },
   {
-    q: "Why do AGPL, GPL, BSL, and SSPL repositories score lower on license permissiveness?",
-    a: "Fork-Readiness evaluates how safely a team can fork an open-source codebase into a commercial SaaS product. Permissive licenses (MIT, Apache-2.0, BSD, ISC) allow proprietary modifications with attribution, whereas copyleft (AGPL/GPL) and source-available licenses (BSL/SSPL) impose source-disclosure or non-compete constraints that require legal review or a commercial license.",
+    q: "How does the commercial license gate work?",
+    a: "Before you fork a repo, you need to know if you can legally sell it. Strong copyleft licenses (AGPL, GPL) trigger a hard commercial gate that caps the total score at 64/100 and blocks a 'Strong fork candidate' verdict. Source-available (BSL/BUSL, SSPL, ELv2, Sustainable Use, FSL, Commons Clause), unverified (NOASSERTION), or missing licenses cap the total score at 59/100 so commercial blockers are never masked by high star counts.",
   },
   {
     q: "Are GitHub results cached?",
@@ -46,7 +46,7 @@ export default async function ForkReadinessPage({
 
         <h1 className="h1">Is this open-source repo safe to fork?</h1>
         <p className="lede" style={{ marginTop: 8, marginBottom: 24 }}>
-          Paste any public GitHub repository. We inspect its license, recent commit velocity, contributor concentration, adoption, and release hygiene to compute a deterministic 0–100 Fork-Readiness score.
+          Before you fork it, know if you can sell it. Paste any public GitHub repository to run a deterministic commercial license gate alongside 30-day commit velocity, bus factor, adoption, and release hygiene.
         </p>
 
         <ForkReadinessClient initialRepo={initialRepo} />

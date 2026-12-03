@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listSummaries } from "@/lib/repo";
 import { WatchlistClient } from "@/components/WatchlistClient";
-import { Kicker } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Watchlist & change tracking",
-  description: "Track your watched products and see diffs whenever a teardown is re-researched.",
+  title: "Repo watchlist & fork drift",
+  description:
+    "Watch open-source repositories you forked or depend on. Track license changes, commit velocity drops, bus-factor shifts, and releases over time.",
 };
 
 export default async function WatchlistPage() {
@@ -16,16 +16,24 @@ export default async function WatchlistPage() {
   return (
     <section className="section">
       <div className="container narrow">
-        <div className="row between" style={{ marginBottom: 16 }}>
-          <div>
-            <Kicker accent>Change tracking</Kicker>
-            <h1 className="h1" style={{ marginTop: 6 }}>Your watchlist</h1>
-          </div>
-          <Link href="/changes" className="btn ghost sm">Global changelog →</Link>
+        <div className="breadcrumb" style={{ marginBottom: 12 }}>
+          <Link href="/">Index</Link>
+          <span>/</span>
+          <span>Watchlist</span>
         </div>
-        <p className="lede" style={{ marginBottom: 24 }}>
-          Stored per browser via an HTTP-only cookie—no account required yet. Click <strong>Re-research live</strong> on any watched product to run a fresh crawl and compute a diff.
-        </p>
+
+        <div className="row between" style={{ marginBottom: 14, flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <h1 className="h1">Repo watchlist &amp; fork drift</h1>
+            <p className="lede" style={{ marginTop: 8, maxWidth: 640 }}>
+              Before you fork it, know if you can sell it — and track when that changes. Watched repositories record dated snapshots across license, commercial gate, commit velocity, bus factor, and releases.
+            </p>
+          </div>
+          <Link href="/tools/fork-readiness" className="btn ghost sm">
+            Fork-readiness audit →
+          </Link>
+        </div>
+
         <WatchlistClient all={all} />
       </div>
     </section>

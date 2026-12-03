@@ -294,22 +294,39 @@ function computeCloneHint(tech: DetectedTech[]): StackReport["cloneHint"] {
 export async function checkStack(rawInput: string): Promise<StackReport> {
   const url = normalizeTargetUrl(rawInput);
   const origin = url.origin;
-  const [robots, dns] = await Promise.all([loadRobots(origin), inspectDns(url.hostname)]);
+  const [robots, initialDns] = await Promise.all([loadRobots(origin), inspectDns(url.hostname)]);
   if (!robots.isAllowed(url.toString())) {
-    throw new Error(`${url.hostname} disallows automated fetching in robots.txt. We respect robots.txt and stopped.`);
+    const reason = robots.blockedReason
+      ? `${url.hostname} returned an unreadable robots.txt (${robots.blockedReason}). We conservatively stopped.`
+      : `${url.hostname} disallows automated fetching in robots.txt. We respect robots.txt and stopped.`;
+    throw new Error(reason);
   }
-  const [res, secTxt] = await Promise.all([
-    safeFetch(url.toString(), { timeoutMs: 8000 }),
-    safeFetch(`${origin}/.well-known/security.txt`, { timeoutMs: 3000, maxBytes: 10_000 })
+  const res = await safeFetch(url.toString(), { timeoutMs: 8000 });
+  const finalParsed = new URL(res.finalUrl);
+  const finalOrigin = finalParsed.origin;
+  if (finalOrigin !== robots.finalOrigin) {
+    const finalRobots = await loadRobots(finalOrigin);
+    if (!finalRobots.isAllowed(res.finalUrl)) {
+      const reason = finalRobots.blockedReason
+        ? `${finalParsed.hostname} returned an unreadable robots.txt (${finalRobots.blockedReason}). We conservatively stopped.`
+        : `${finalParsed.hostname} disallows automated fetching in robots.txt. We respect robots.txt and stopped.`;
+      throw new Error(reason);
+    }
+  }
+  const [secTxt, dns] = await Promise.all([
+    safeFetch(`${finalOrigin}/.well-known/security.txt`, { timeoutMs: 3000, maxBytes: 10_000 })
       .then((r) => r.status >= 200 && r.status < 300 && /contact:/i.test(r.body))
       .catch(() => false),
+    finalParsed.hostname.replace(/^www\./, "") !== url.hostname.replace(/^www\./, "")
+      ? inspectDns(finalParsed.hostname)
+      : Promise.resolve(initialDns),
   ]);
   const $ = cheerio.load(res.body);
-  const title = $("title").first().text().trim() || url.hostname;
+  const title = $("title").first().text().trim() || finalParsed.hostname;
   const tech = detectFromSignals(res, dns);
   return {
     url: res.finalUrl,
-    host: new URL(res.finalUrl).hostname,
+    host: finalParsed.hostname,
     checkedAt: new Date().toISOString(),
     title,
     status: res.status,

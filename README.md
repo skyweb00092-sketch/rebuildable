@@ -2,18 +2,17 @@
 
 [![CI](https://github.com/skyweb00092-sketch/rebuildable/actions/workflows/ci.yml/badge.svg)](https://github.com/skyweb00092-sketch/rebuildable/actions/workflows/ci.yml)
 
-**Build vs. Buy vs. Fork — Engineering Intelligence Workbench.**
+**Before you fork it, know if you can sell it — and track when that changes.**
 
-Rebuildable turns public web and GitHub signals into evidence-grounded software teardowns: 7-axis deterministic complexity profiles, interactive Brooks's Law MVP & budget estimators, an interactive failure-mode simulator, architectural-twin similarity search, GitHub Fork-Readiness scoring, automated citation-grounding evals, live pipeline observability, a clean-room starter CLI, REST API, and a 7-tool MCP server.
+Rebuildable is a build-vs-buy-vs-fork engineering workbench built on live GitHub repository health audits, a Repo Watch drift loop, 20 curated source-linked SaaS teardowns, a deterministic 7-axis effort estimator, a clean-room starter CLI, REST API, and a 7-tool MCP server.
 
 ## Architecture & Capabilities
-- **20 curated, 100%-grounded SSR teardowns** — zero empty-state hydration flash, 7-bar complexity silhouettes, keyboard search (`/`), 1-click floating Compare dock, full JSON-LD, and dynamic XML sitemap.
-- **Live SSE teardown generator with durable retries & telemetry (`/generate`, `/status`)** — polite `robots.txt` + SSRF-guarded crawler + Vercel AI SDK structured output (Gemini default; supports Claude, OpenAI, OpenRouter, plus live public-signal heuristic mode), exponential backoff retries, per-stage p50/p95 latency & token-cost telemetry, and weekly scheduled re-crawls (`/api/cron/recrawl`).
-- **Automated Eval Harness & Public Scorecard (`pnpm eval`, `/evals`)** — validates Zod schema integrity, 100% citation faithfulness across 153 facts, zero deterministic score drift, and 8/8 adversarial hallucination-catch stress tests (100% precision & recall).
-- **GitHub Fork-Readiness Analyzer (`/tools/fork-readiness`)** — paste any public GitHub repo (or click directly from any OSS alternative) to score fork viability `0–100` across license permissiveness, commit velocity, bus factor, community adoption, and maintenance hygiene.
-- **Architectural Twins & Failure-Mode Simulator (`/[slug]`)** — weighted cosine + Jaccard + TF-IDF similarity surfaces closest structural twins across the catalog; toggle `10× Traffic`, `3rd-party 429`, or `Offline / Partition` inside the architecture inspector to highlight bottleneck layers.
-- **Interactive Estimator & Clean-Room CLI (`/tools/estimate`, `packages/cli`)** — Brooks's Law team scaling (`team^0.74`), AI workflow multiplier, day rate, community calibration, and `rebuildable init <slug>` scaffolding `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and `CHECKLIST.md`.
-- **REST API v1 & 7-Tool MCP Server (`/api/v1/*`, `/api/mcp`)** — native JSON-RPC 2.0 MCP tools (`search_teardowns`, `get_teardown`, `compare_teardowns`, `find_architectural_twins`, `get_agents_md`, `check_website_stack`, `analyze_github_repo`).
+- **GitHub Fork-Readiness Analyzer with Commercial License Gate (`/tools/fork-readiness`)** — analyzes live public GitHub API metadata across license permissiveness, true 30-day commit velocity (`since`), bus factor, adoption, and maintenance hygiene. Source-available (`BSL`, `SSPL`, `Sustainable Use`, `NOASSERTION`) and strong copyleft (`AGPL`, `GPL`) licenses trigger a hard commercial gate so restricted repos are never rated `"Strong fork candidate"` for commercial SaaS. Surfaces redirected/renamed repos (`calcom/cal.com → calcom/cal.diy`).
+- **Repo Watch Loop & Dated Drift Diffs (`/watchlist`, `/api/cron/recrawl`)** — watch any GitHub repository to record dated snapshots and detect license changes, commercial gate shifts, commit velocity drops, bus-factor concentration spikes, and new releases. Scheduled refresh cron fails closed (`401`) unless `CRON_SECRET` is configured and supplied via `Authorization: Bearer`.
+- **20 curated SSR teardowns (`/`, `/[slug]`, `/compare`)** — source-linked facts with honest separation between source-linked and verbatim quote-backed coverage, 7-bar complexity silhouettes, keyboard search (`/`), 1-click Compare dock, architectural twins, interactive failure-mode simulator, and full responsive mobile navigation.
+- **Unified Production & Eval Grounding Verifier (`src/lib/grounding.ts`, `pnpm eval`, `/evals`)** — both production LLM synthesis and the CI eval harness run the exact same verifier (`verifyGrounding`), checking verbatim quote overlap, numeric/price fidelity, negation & restriction polarity, unquoted stated facts, short-quote bypasses, and dangling fact refs across 13 adversarial and boundary stress tests.
+- **Hardened Fetcher, Write Locks & Spend Protection** — hop-by-hop `redirect: "manual"` SSRF protection blocking private, CGNAT (`100.64/10`), benchmarking (`198.18/15`), and IPv4-mapped IPv6 addresses before following redirects; final-origin `robots.txt` + HTML challenge rejection; atomic SQLite/libSQL rate limiting on REST & MCP (`/api/mcp`); curated slug write locks; global daily generation cap; redacted public `/status` telemetry; and paused anonymous heuristic generation when no LLM key is set.
+- **Clean-Room Starter CLI & 7-Tool MCP Server (`packages/cli`, `/api/mcp`)** — `rebuildable init <slug>` scaffolds `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and `CHECKLIST.md`; `/api/mcp` exposes `search_teardowns`, `get_teardown`, `compare_teardowns`, `find_architectural_twins`, `get_agents_md`, `check_website_stack`, and `analyze_github_repo`.
 
 ## Documentation
 - [Architecture & Design Decisions (ADRs)](docs/ARCHITECTURE.md)
@@ -23,10 +22,12 @@ Rebuildable turns public web and GitHub signals into evidence-grounded software 
 
 ```bash
 pnpm install
-cp .env.example .env.local   # optional: add GOOGLE_GENERATIVE_AI_API_KEY for live LLM synthesis
-pnpm validate:seed           # validate all 20 curated teardowns (153 grounded facts)
-pnpm eval                    # run schema, grounding & adversarial hallucination evals
+cp .env.example .env.local   # optional: add GOOGLE_GENERATIVE_AI_API_KEY + GITHUB_TOKEN + CRON_SECRET
+pnpm validate:seed           # validate all 20 curated teardowns
+pnpm eval                    # run schema, citation coverage & 13-case unified grounding stress tests
 pnpm test:core               # run deterministic scoring, diffing & AGENTS.md tests
+pnpm test:fork-readiness     # run 5 pinned Fork-Readiness commercial gate fixtures
+pnpm test:security           # run hop-by-hop redirect SSRF, robots.txt & verifier regression tests
 pnpm test:cli                # verify clean-room starter CLI scaffolding
 pnpm build && pnpm test:e2e  # run Desktop + Mobile Playwright E2E & security-header suite
 pnpm dev                     # http://localhost:3000

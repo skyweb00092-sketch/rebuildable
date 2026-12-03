@@ -105,6 +105,30 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   count INTEGER NOT NULL,
   window_start INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS repo_watchlist (
+  device_id TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (device_id, repo)
+);
+CREATE TABLE IF NOT EXISTS repo_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  repo TEXT NOT NULL,
+  requested_repo TEXT,
+  score INTEGER NOT NULL,
+  raw_score INTEGER NOT NULL,
+  verdict TEXT NOT NULL,
+  license TEXT NOT NULL,
+  commercial_restricted INTEGER NOT NULL DEFAULT 0,
+  commits_30d INTEGER NOT NULL DEFAULT 0,
+  top_contributor_share REAL NOT NULL DEFAULT 0,
+  latest_release TEXT,
+  stars INTEGER NOT NULL DEFAULT 0,
+  forks INTEGER NOT NULL DEFAULT 0,
+  diffs TEXT NOT NULL DEFAULT '[]',
+  checked_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repo_snapshots_repo ON repo_snapshots(repo, checked_at DESC);
 `;
 
 const globalForDb = globalThis as unknown as { __db?: Client; __dbReady?: Promise<void> };

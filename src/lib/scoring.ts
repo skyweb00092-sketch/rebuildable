@@ -129,9 +129,78 @@ function rank(d: string) {
   return d === "extreme" ? 3 : d === "high" ? 2 : 1;
 }
 
-/** Grounding ratio: share of facts that are backed by a fetched source quote. */
-export function groundingRatio(t: Pick<Teardown, "facts">): number {
-  if (!t.facts.length) return 0;
-  const grounded = t.facts.filter((f) => f.label !== "inferred" && f.sourceId).length;
-  return grounded / t.facts.length;
+export type CitationStats = {
+  totalFacts: number;
+  quoteBackedCount: number;
+  sourceLinkedCount: number;
+  inferredCount: number;
+  quoteBackedPct: number;
+  sourceLinkedPct: number;
+};
+
+/**
+ * Transparent citation coverage breakdown:
+ * - `sourceLinkedCount`: non-inferred facts attached to a valid sourceId.
+ * - `quoteBackedCount`: non-inferred facts with BOTH a valid sourceId AND a non-empty verbatim quote.
+ * - `inferredCount`: facts explicitly marked `inferred`.
+ */
+export function citationStats(
+  t: Pick<Teardown, "facts"> & { sources?: Teardown["sources"] },
+): CitationStats {
+  const totalFacts = t.facts.length;
+  if (totalFacts === 0) {
+    return {
+      totalFacts: 0,
+      quoteBackedCount: 0,
+      sourceLinkedCount: 0,
+      inferredCount: 0,
+      quoteBackedPct: 0,
+      sourceLinkedPct: 0,
+    };
+  }
+  const validSourceIds = t.sources ? new Set(t.sources.map((s) => s.id)) : null;
+  const hasValidSource = (sourceId?: string) =>
+    Boolean(sourceId && (!validSourceIds || validSourceIds.has(sourceId)));
+
+  let quoteBackedCount = 0;
+  let sourceLinkedCount = 0;
+  let inferredCount = 0;
+
+  for (const f of t.facts) {
+    if (f.label === "inferred") {
+      inferredCount++;
+      continue;
+    }
+    if (hasValidSource(f.sourceId)) {
+      sourceLinkedCount++;
+      if (typeof f.quote === "string" && f.quote.trim().length > 0) {
+        quoteBackedCount++;
+      }
+    }
+  }
+
+  return {
+    totalFacts,
+    quoteBackedCount,
+    sourceLinkedCount,
+    inferredCount,
+    quoteBackedPct: Math.round((quoteBackedCount / totalFacts) * 1000) / 10,
+    sourceLinkedPct: Math.round((sourceLinkedCount / totalFacts) * 1000) / 10,
+  };
 }
+
+/** Honest percentage (0..100) of facts backed by BOTH a valid sourceId and a non-empty quote. */
+export function groundedPct(
+  t: Pick<Teardown, "facts"> & { sources?: Teardown["sources"] },
+): number {
+  return citationStats(t).quoteBackedPct;
+}
+
+/** Grounding ratio (0..1): share of facts backed by both a valid sourceId and a non-empty verbatim quote. */
+export function groundingRatio(
+  t: Pick<Teardown, "facts"> & { sources?: Teardown["sources"] },
+): number {
+  const s = citationStats(t);
+  return s.totalFacts > 0 ? s.quoteBackedCount / s.totalFacts : 0;
+}
+

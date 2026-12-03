@@ -155,6 +155,106 @@ async function callTool(name: string, args: Record<string, unknown>) {
   throw new Error(`Unknown tool: ${name}`);
 }
 
+type RateLimitOutcome = {
+  allowed: boolean;
+  limit: number;
+  remaining: number;
+  resetAt: number;
+  retryAfterSec: number;
+};
+
+const globalForMcpRl = globalThis as unknown as {
+  __mcpRateLimitFallback?: Map<string, { count: number; windowStart: number }>;
+};
+
+function getMcpRateLimitConfig(): { max: number; windowSec: number } {
+  const envMax = Number.parseInt(process.env.MCP_RATE_LIMIT_MAX || "", 10);
+  const envWin = Number.parseInt(process.env.MCP_RATE_LIMIT_WINDOW_SEC || "", 10);
+  return {
+    max: Number.isFinite(envMax) && envMax > 0 ? envMax : 30,
+    windowSec: Number.isFinite(envWin) && envWin > 0 ? envWin : 60,
+  };
+}
+
+function getClientKey(req: NextRequest): string {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  const client = (fwd || realIp || "local").slice(0, 128);
+  return `mcp:${client}`;
+}
+
+function memoryRateLimit(key: string, max: number, windowSec: number, now: number): RateLimitOutcome {
+  if (!globalForMcpRl.__mcpRateLimitFallback) {
+    globalForMcpRl.__mcpRateLimitFallback = new Map();
+  }
+  const map = globalForMcpRl.__mcpRateLimitFallback;
+  const entry = map.get(key);
+  let count: number;
+  let windowStart: number;
+  if (!entry || now - entry.windowStart >= windowSec) {
+    count = 1;
+    windowStart = now;
+  } else {
+    count = entry.count + 1;
+    windowStart = entry.windowStart;
+  }
+  map.set(key, { count, windowStart });
+  const resetAt = windowStart + windowSec;
+  const allowed = count <= max;
+  return {
+    allowed,
+    limit: max,
+    remaining: Math.max(0, max - count),
+    resetAt,
+    retryAfterSec: allowed ? 0 : Math.max(1, resetAt - now),
+  };
+}
+
+async function checkMcpRateLimit(req: NextRequest): Promise<RateLimitOutcome> {
+  const { max, windowSec } = getMcpRateLimitConfig();
+  const key = getClientKey(req);
+  const now = Math.floor(Date.now() / 1000);
+
+  try {
+    const c = await db();
+    const res = await c.execute({
+      sql: `INSERT INTO rate_limits (key, count, window_start)
+            VALUES (?, 1, ?)
+            ON CONFLICT(key) DO UPDATE SET
+              count = CASE WHEN ? - rate_limits.window_start >= ? THEN 1 ELSE rate_limits.count + 1 END,
+              window_start = CASE WHEN ? - rate_limits.window_start >= ? THEN ? ELSE rate_limits.window_start END
+            RETURNING count, window_start`,
+      args: [key, now, now, windowSec, now, windowSec, now],
+    });
+    const row = res.rows[0];
+    const count = Number(row?.count ?? 1);
+    const windowStart = Number(row?.window_start ?? now);
+    const resetAt = windowStart + windowSec;
+    const allowed = count <= max;
+    return {
+      allowed,
+      limit: max,
+      remaining: Math.max(0, max - count),
+      resetAt,
+      retryAfterSec: allowed ? 0 : Math.max(1, resetAt - now),
+    };
+  } catch {
+    return memoryRateLimit(key, max, windowSec, now);
+  }
+}
+
+function rateLimitHeaders(rl: RateLimitOutcome): Record<string, string> {
+  const headers: Record<string, string> = {
+    "X-RateLimit-Limit": String(rl.limit),
+    "X-RateLimit-Remaining": String(rl.remaining),
+    "X-RateLimit-Reset": String(rl.resetAt),
+  };
+  if (!rl.allowed) {
+    headers["Retry-After"] = String(rl.retryAfterSec);
+  }
+  return headers;
+}
+
 export async function GET() {
   return NextResponse.json({
     name: "rebuildable-mcp",
@@ -167,41 +267,69 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = await checkMcpRateLimit(req);
+  const headers = rateLimitHeaders(rl);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32029,
+          message: `Rate limit exceeded (${rl.limit} requests per window). Retry after ${rl.retryAfterSec}s.`,
+        },
+      },
+      { status: 429, headers },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
-    return NextResponse.json({ jsonrpc: "2.0", id: body?.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request" } }, { status: 400 });
+    return NextResponse.json(
+      { jsonrpc: "2.0", id: body?.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC request" } },
+      { status: 400, headers },
+    );
   }
   const { id, method, params } = body;
 
   if (method === "initialize") {
-    return NextResponse.json({
-      jsonrpc: "2.0",
-      id,
-      result: {
-        protocolVersion: "2024-11-05",
-        capabilities: { tools: {} },
-        serverInfo: { name: "rebuildable", version: "1.1.0" },
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: "2024-11-05",
+          capabilities: { tools: {} },
+          serverInfo: { name: "rebuildable", version: "1.1.0" },
+        },
       },
-    });
+      { headers },
+    );
   }
   if (method === "ping" || method === "notifications/initialized") {
-    return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result: {} });
+    return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result: {} }, { headers });
   }
   if (method === "tools/list") {
-    return NextResponse.json({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
+    return NextResponse.json({ jsonrpc: "2.0", id, result: { tools: TOOLS } }, { headers });
   }
   if (method === "tools/call") {
     try {
       const data = await callTool(String(params?.name || ""), (params?.arguments ?? {}) as Record<string, unknown>);
       const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
-      return NextResponse.json({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } });
+      return NextResponse.json({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } }, { headers });
     } catch (e) {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: { isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : "Tool error" }] },
-      });
+      return NextResponse.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: { isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : "Tool error" }] },
+        },
+        { headers },
+      );
     }
   }
-  return NextResponse.json({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } }, { status: 404 });
+  return NextResponse.json(
+    { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } },
+    { status: 404, headers },
+  );
 }

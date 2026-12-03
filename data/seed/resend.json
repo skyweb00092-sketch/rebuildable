@@ -70,7 +70,7 @@
   "lockIn": {
     "export": { "status": "partial", "note": "Email templates live in your own React Email codebase and contacts can be extracted via API/CSV, though historical send logs are bounded by plan retention windows.", "evidence": ["F5", "F7", "F9"] },
     "api": { "status": "yes", "note": "Well-documented REST API, SMTP relay, webhooks and official SDKs cover sending, domains, contacts and broadcasts.", "evidence": ["F3", "F6", "F9"] },
-    "planGated": { "status": "no", "note": "REST API, SMTP access, webhooks and React Email are included on the Free tier; paid tiers scale volume, dedicated IPs and data retention.", "evidence": ["F3", "F7"] },
+    "planGated": { "status": "partial", "note": "REST API, SMTP access and React Email are included on the Free tier, while SSO, dedicated IPs ($30/mo add-on on Scale), data retention and webhook endpoint counts vary by plan.", "evidence": ["F3", "F7"] },
     "openFormats": { "status": "yes", "note": "Uses standard SMTP/MIME headers, JSON REST payloads and MIT-licensed React Email components.", "evidence": ["F3", "F5"] }
   },
   "detectedTech": [
@@ -95,7 +95,7 @@
     { "id": "F4", "claim": "Resend requires custom domain DNS verification using DKIM and SPF records to authenticate senders and improve deliverability.", "sourceId": "S4", "label": "stated", "topic": "feature" },
     { "id": "F5", "claim": "Resend maintains the MIT-licensed React Email library so developers can author and preview email templates in React and TypeScript.", "sourceId": "S5", "label": "stated", "topic": "stack" },
     { "id": "F6", "claim": "Resend delivers real-time webhook notifications for email lifecycle events including sent, delivered, bounced and complained.", "sourceId": "S6", "label": "stated", "topic": "api" },
-    { "id": "F7", "claim": "Resend offers a free tier with API/SMTP sending and paid tiers that increase monthly email volume, data retention and dedicated IP access.", "sourceId": "S7", "label": "stated", "topic": "pricing" },
+    { "id": "F7", "claim": "Resend offers a free tier with API/SMTP sending, while paid plans scale monthly volume, webhook endpoint limits, data retention, SSO and dedicated IPs ($30/mo add-on on Scale).", "sourceId": "S7", "label": "stated", "topic": "pricing" },
     { "id": "F8", "claim": "Resend publishes security and compliance controls including SOC 2 Type II, encryption and abuse protections across its email platform.", "sourceId": "S8", "label": "stated", "topic": "security" },
     { "id": "F9", "claim": "Resend manages broadcast contacts and subscription statuses via its dashboard CSV workflows and Contacts REST API.", "sourceId": "S2", "label": "stated", "topic": "export" }
   ],
