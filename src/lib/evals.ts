@@ -28,6 +28,11 @@ export type EvalCaseResult = {
   portabilityScore: number | null;
   factCount: number;
   sourceCount: number;
+  observedFacts: number;
+  statedFacts: number;
+  nonInferredFacts: number;
+  unquotedNonInferredFacts: number;
+  nonInferredQuoteBackedPct: number;
   sourceLinkedFacts: number;
   sourceLinkedPct: number;
   quoteBackedFacts: number;
@@ -95,6 +100,12 @@ export type CatalogEvalSummary = {
   schemaPassCount: number;
   schemaPassRate: number;
   totalFacts: number;
+  observedFacts: number;
+  statedFacts: number;
+  nonInferredFacts: number;
+  inferredFacts: number;
+  unquotedNonInferredFacts: number;
+  nonInferredQuoteBackedPct: number;
   sourceLinkedFacts: number;
   avgSourceLinkedPct: number;
   quoteBackedFacts: number;
@@ -195,7 +206,7 @@ function makeTestTeardown(fact: Fact, sources: Source[], complianceRefs?: string
 }
 
 /**
- * Runs 13 deterministic adversarial & boundary stress tests directly against the
+ * Runs 18 deterministic adversarial & boundary stress tests directly against the
  * unified production `verifyGrounding()` verifier from `src/lib/grounding.ts`
  * and computes exact precision, recall, and catch rate.
  */
@@ -256,6 +267,28 @@ export function runGroundingStressTests(): GroundingStressSummary {
       },
       text: "Dedicated IPs are available as a $30/mo add-on on Scale plans with 99.9% uptime SLA and up to 500 webhooks.",
     },
+    {
+      source: {
+        id: "S6",
+        url: "https://example.com/docs/limits",
+        kind: "docs",
+        title: "Workspace & API limits",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "Workspaces include unlimited collaborative documents and shared folders for growing teams.\n\nAudit events are retained in searchable workspace activity logs for ninety days.\n\nDevelopers authenticate API requests with bearer tokens under a 100 requests per minute rate limit.",
+    },
+    {
+      source: {
+        id: "S7",
+        url: "https://example.com/pricing/tiers",
+        kind: "pricing",
+        title: "Plan tiers and billing cadence",
+        fetchedAt: "2026-12-03",
+        status: "fetched",
+      },
+      text: "SAML SSO is available on Business and Enterprise plans. SCIM provisioning and audit logs are available exclusively on Enterprise plans. Team dashboards and custom branding are included on the Business plan. Pro plans cost $20 per seat billed annually.",
+    },
   ];
 
   const sampleSources = sampleDocs.map((d) => d.source);
@@ -302,7 +335,7 @@ export function runGroundingStressTests(): GroundingStressSummary {
     {
       id: "partial-paraphrase-boundary",
       name: "Partial paraphrase boundary",
-      scenario: "Lightly paraphrased snippet from S2 above 55% meaningful overlap with contiguous phrase",
+      scenario: "Lightly paraphrased snippet from S2 above 60% single-span overlap with contiguous phrase",
       isAdversarial: false,
       expectedAction: "keep",
       fact: {
@@ -463,6 +496,81 @@ export function runGroundingStressTests(): GroundingStressSummary {
       },
       refs: ["F13", "F99"],
     },
+    {
+      id: "scattered-words-stitching-catch",
+      name: "Scattered-words stitching catch",
+      scenario: "Quote stitches 'unlimited' from paragraph 1 and 'API requests' from paragraph 3 in S6",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F14",
+        claim: "Platform includes unlimited API requests.",
+        quote: "unlimited API requests",
+        sourceId: "S6",
+        label: "stated",
+        topic: "api",
+      },
+    },
+    {
+      id: "fabricated-claim-real-quote-catch",
+      name: "Fabricated claim under real quote catch",
+      scenario: "Verbatim S7 quote ('SAML SSO is available on Business and Enterprise') paired with claim 'SSO is free on every plan'",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F15",
+        claim: "SSO is free on every plan.",
+        quote: "SAML SSO is available on Business and Enterprise",
+        sourceId: "S7",
+        label: "stated",
+        topic: "security",
+      },
+    },
+    {
+      id: "plan-tier-swap-enterprise-business-catch",
+      name: "Plan tier swap Enterprise → Business catch",
+      scenario: "Verbatim S7 quote scopes SCIM/audit logs to Enterprise plans, but claim downgrades tier to Business",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F16",
+        claim: "SCIM provisioning and audit logs are included on Business plans.",
+        quote: "SCIM provisioning and audit logs are available exclusively on Enterprise plans",
+        sourceId: "S7",
+        label: "stated",
+        topic: "security",
+      },
+    },
+    {
+      id: "plan-tier-swap-business-plus-catch",
+      name: "Plan tier swap Business → Plus catch",
+      scenario: "Verbatim S7 quote attributes features to the Business plan, but claim swaps tier to Plus",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F17",
+        claim: "Team dashboards and custom branding are included on the Plus plan.",
+        quote: "Team dashboards and custom branding are included on the Business plan",
+        sourceId: "S7",
+        label: "stated",
+        topic: "pricing",
+      },
+    },
+    {
+      id: "billing-period-swap-annual-monthly-catch",
+      name: "Billing period swap annually → monthly catch",
+      scenario: "Verbatim S7 quote states Pro plan is billed annually, but claim asserts billed monthly",
+      isAdversarial: true,
+      expectedAction: "downgrade",
+      fact: {
+        id: "F18",
+        claim: "Pro plans cost $20 per seat billed monthly.",
+        quote: "Pro plans cost $20 per seat billed annually",
+        sourceId: "S7",
+        label: "stated",
+        topic: "pricing",
+      },
+    },
   ];
 
   let truePositives = 0;
@@ -584,6 +692,11 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
   const portabilities: number[] = [];
   let unscoredPortability = 0;
   let totalFacts = 0;
+  let totalObservedFacts = 0;
+  let totalStatedFacts = 0;
+  let totalNonInferredFacts = 0;
+  let totalInferredFacts = 0;
+  let totalUnquotedNonInferredFacts = 0;
   let totalSourceLinkedFacts = 0;
   let totalQuoteBackedFacts = 0;
   let totalSources = 0;
@@ -610,6 +723,11 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
         portabilityScore: null,
         factCount: 0,
         sourceCount: 0,
+        observedFacts: 0,
+        statedFacts: 0,
+        nonInferredFacts: 0,
+        unquotedNonInferredFacts: 0,
+        nonInferredQuoteBackedPct: 0,
         sourceLinkedFacts: 0,
         sourceLinkedPct: 0,
         quoteBackedFacts: 0,
@@ -641,7 +759,15 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
 
     const danglingFactRefs = [...new Set(allEvidenceRefs.filter((ref) => !factIds.has(ref)))];
     const danglingSourceRefs: string[] = [];
+    let observedFacts = 0;
+    let statedFacts = 0;
+    let unquotedNonInferredFacts = 0;
     for (const fact of t.facts) {
+      if (fact.label === "observed") observedFacts++;
+      else if (fact.label === "stated") statedFacts++;
+      if (fact.label !== "inferred" && (!fact.quote || !fact.quote.trim())) {
+        unquotedNonInferredFacts++;
+      }
       if (fact.sourceId && !sourceIds.has(fact.sourceId)) {
         danglingSourceRefs.push(`${fact.id}->${fact.sourceId}`);
       } else if (fact.label !== "inferred" && !fact.sourceId) {
@@ -649,6 +775,7 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
       }
     }
 
+    const nonInferredFacts = observedFacts + statedFacts;
     const score = overallScore(t);
     const idx = difficultyIndex(t);
     const coreDays = tierDays(t, "core");
@@ -656,6 +783,8 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
     const parityDays = tierDays(t, "parity");
     const portabilityScore = lockInScore(t);
     const stats = citationStats(t);
+    const nonInferredQuoteBackedPct =
+      nonInferredFacts > 0 ? Math.round((stats.quoteBackedCount / nonInferredFacts) * 1000) / 10 : 100;
     const scoreVariance = measureDeterministicVariance(t);
     const deterministicStable = scoreVariance === 0;
     const tierMonotonic = checkTierMonotonicity(t);
@@ -668,6 +797,11 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
     else unscoredPortability++;
 
     totalFacts += stats.totalFacts;
+    totalObservedFacts += observedFacts;
+    totalStatedFacts += statedFacts;
+    totalNonInferredFacts += nonInferredFacts;
+    totalInferredFacts += stats.inferredCount;
+    totalUnquotedNonInferredFacts += unquotedNonInferredFacts;
     totalSourceLinkedFacts += stats.sourceLinkedCount;
     totalQuoteBackedFacts += stats.quoteBackedCount;
     totalSources += t.sources.length;
@@ -689,6 +823,11 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
       portabilityScore,
       factCount: stats.totalFacts,
       sourceCount: t.sources.length,
+      observedFacts,
+      statedFacts,
+      nonInferredFacts,
+      unquotedNonInferredFacts,
+      nonInferredQuoteBackedPct,
       sourceLinkedFacts: stats.sourceLinkedCount,
       sourceLinkedPct: stats.sourceLinkedPct,
       quoteBackedFacts: stats.quoteBackedCount,
@@ -702,7 +841,7 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
       scoreVariance,
       deterministicStable,
       tierMonotonic,
-      passed: danglingRefCount === 0 && deterministicStable && tierMonotonic,
+      passed: danglingRefCount === 0 && unquotedNonInferredFacts === 0 && deterministicStable && tierMonotonic,
     };
   });
 
@@ -713,12 +852,20 @@ export function evaluateCatalog(teardowns: Teardown[]): CatalogEvalSummary {
     totalFacts > 0 ? Math.round((totalSourceLinkedFacts / totalFacts) * 1000) / 10 : 0;
   const avgQuoteBackedPct =
     totalFacts > 0 ? Math.round((totalQuoteBackedFacts / totalFacts) * 1000) / 10 : 0;
+  const nonInferredQuoteBackedPct =
+    totalNonInferredFacts > 0 ? Math.round((totalQuoteBackedFacts / totalNonInferredFacts) * 1000) / 10 : 100;
 
   return {
     totalTeardowns,
     schemaPassCount,
     schemaPassRate: totalTeardowns > 0 ? Math.round((schemaPassCount / totalTeardowns) * 1000) / 10 : 0,
     totalFacts,
+    observedFacts: totalObservedFacts,
+    statedFacts: totalStatedFacts,
+    nonInferredFacts: totalNonInferredFacts,
+    inferredFacts: totalInferredFacts,
+    unquotedNonInferredFacts: totalUnquotedNonInferredFacts,
+    nonInferredQuoteBackedPct,
     sourceLinkedFacts: totalSourceLinkedFacts,
     avgSourceLinkedPct,
     quoteBackedFacts: totalQuoteBackedFacts,
@@ -852,7 +999,11 @@ export function loadLatestEvalReport(cwd = process.cwd()): EvalReport {
         raw &&
         raw.version === 2 &&
         raw.catalog &&
+        typeof raw.catalog.nonInferredFacts === "number" &&
+        typeof raw.catalog.inferredFacts === "number" &&
+        typeof raw.catalog.unquotedNonInferredFacts === "number" &&
         raw.groundingStress &&
+        raw.groundingStress.total >= 18 &&
         Array.isArray(raw.modelPricingEstimates)
       ) {
         return raw;

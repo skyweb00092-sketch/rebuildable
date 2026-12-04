@@ -252,8 +252,87 @@ assert.equal(staleSingleMaintainer.metrics.topContributorSharePct, 95);
 assert.equal(staleSingleMaintainer.metrics.latestRelease, null);
 
 // ---------------------------------------------------------------------------
-// Additional license tier sanity checks (MPL-2.0, LGPL-3.0, null license)
+// Fixture 6: kriskowal/q (MIT, archived: true, high legacy stars/forks,
+//            0 commits in 30d, 1800 days since last push)
 // ---------------------------------------------------------------------------
+const kriskowalQ = scoreRepoSignals({
+  requestedRepo: "kriskowal/q",
+  nowMs: NOW_MS,
+  repo: {
+    full_name: "kriskowal/q",
+    html_url: "https://github.com/kriskowal/q",
+    description: "A promise library for JavaScript",
+    homepage: null,
+    stargazers_count: 15_100,
+    forks_count: 1_300,
+    open_issues_count: 180,
+    default_branch: "v1",
+    archived: true,
+    has_issues: true,
+    pushed_at: new Date(NOW_MS - 1800 * 86_400_000).toISOString(),
+    created_at: "2010-08-24T00:00:00.000Z",
+    license: { key: "mit", name: "MIT License", spdx_id: "MIT" },
+  },
+  languages: { JavaScript: 240_000 },
+  contributors: [
+    { login: "kriskowal", contributions: 620 },
+    { login: "domenic", contributions: 210 },
+    { login: "markm", contributions: 85 },
+    { login: "ForbesLindesay", contributions: 45 },
+  ],
+  commits: [],
+  releases: [{ tag_name: "v1.5.1", published_at: "2017-10-16T00:00:00.000Z" }],
+});
+
+assert.equal(kriskowalQ.commercialGate.restricted, false, "kriskowal/q (MIT) should not be license-blocked");
+assert.equal(kriskowalQ.metrics.archived, true);
+assert.equal(kriskowalQ.metrics.commitsLast30d, 0);
+assert.equal(kriskowalQ.metrics.daysSinceLastPush, 1800);
+assert.equal(kriskowalQ.archivedGate.archived, true);
+assert.equal(kriskowalQ.archivedGate.scoreCap, 44);
+assert.ok(kriskowalQ.rawScore > 44, `kriskowal/q raw score should exceed 44 to prove archived gate capped it, got ${kriskowalQ.rawScore}`);
+assert.ok(kriskowalQ.score <= 44, `kriskowal/q score must be <= 44, got ${kriskowalQ.score}`);
+assert.equal(
+  kriskowalQ.verdict,
+  "High fork risk (archived upstream)",
+  `kriskowal/q must be High fork risk (archived upstream), got ${kriskowalQ.verdict}`,
+);
+assert.match(
+  kriskowalQ.rationale,
+  /permanent solo maintenance/i,
+  "Archived rationale must warn about permanent solo maintenance",
+);
+
+// ---------------------------------------------------------------------------
+// Additional license & dual-gate sanity checks (archived+AGPL, MPL-2.0, LGPL-3.0, null license)
+// ---------------------------------------------------------------------------
+const archivedAgpl = scoreRepoSignals({
+  nowMs: NOW_MS,
+  repo: {
+    full_name: "org/archived-agpl",
+    description: "Archived AGPL platform",
+    stargazers_count: 18_000,
+    forks_count: 2_200,
+    open_issues_count: 120,
+    archived: true,
+    pushed_at: new Date(NOW_MS - 900 * 86_400_000).toISOString(),
+    license: { key: "agpl-3.0", name: "GNU Affero General Public License v3.0", spdx_id: "AGPL-3.0" },
+  },
+  contributors: [
+    { login: "a", contributions: 400 },
+    { login: "b", contributions: 350 },
+    { login: "c", contributions: 300 },
+  ],
+  commits: [],
+  releases: [{ tag_name: "v3.0.0", published_at: "2023-01-01T00:00:00.000Z" }],
+});
+assert.equal(archivedAgpl.archivedGate.archived, true);
+assert.equal(archivedAgpl.commercialGate.restricted, true);
+assert.ok(archivedAgpl.score <= 44, `Archived+AGPL score must be <= 44, got ${archivedAgpl.score}`);
+assert.equal(archivedAgpl.verdict, "High fork risk (archived upstream)");
+assert.match(archivedAgpl.rationale, /archived/i);
+assert.match(archivedAgpl.rationale, /commercial license gate/i);
+
 const mplRepo = scoreRepoSignals({
   nowMs: NOW_MS,
   repo: {
@@ -333,12 +412,18 @@ const summary = [
   terraform,
   appflowy,
   staleSingleMaintainer,
+  kriskowalQ,
 ];
 
 console.log("Fork-Readiness pinned fixture results:");
 for (const r of summary) {
+  const gateLabel = r.archivedGate.archived
+    ? "ARCHIVED  "
+    : r.commercialGate.restricted
+      ? "RESTRICTED"
+      : "OPEN      ";
   console.log(
-    `  ✓ ${r.fullName.padEnd(28)} score=${String(r.score).padStart(2)} (raw=${String(r.rawScore).padStart(2)}) | gate=${r.commercialGate.restricted ? "RESTRICTED" : "OPEN      "} | verdict=${r.verdict}${r.renamedFrom ? ` | renamedFrom=${r.renamedFrom}` : ""}`,
+    `  ✓ ${r.fullName.padEnd(28)} score=${String(r.score).padStart(2)} (raw=${String(r.rawScore).padStart(2)}) | gate=${gateLabel} | verdict=${r.verdict}${r.renamedFrom ? ` | renamedFrom=${r.renamedFrom}` : ""}`,
   );
 }
-console.log("✓ All 5 pinned Fork-Readiness fixtures and license tier assertions passed");
+console.log("✓ All 6 pinned Fork-Readiness fixtures and gate assertions passed");

@@ -57,8 +57,8 @@
   ],
   "stack": [
     { "layer": "Edge / Static hosting", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on excalidraw.com return server: Vercel, x-vercel-cache: HIT and HSTS.", "evidence": ["F1"] },
-    { "layer": "Canvas & UI library", "choice": "TypeScript, React, HTML5 Canvas & Rough.js", "label": "stated", "reason": "The MIT-licensed excalidraw/excalidraw repository builds the whiteboard in TypeScript/React using HTML5 Canvas and Rough.js.", "evidence": ["F2", "F3"] },
-    { "layer": "Collaboration & E2EE", "choice": "WebCrypto AES-GCM & WebSocket room relay", "label": "stated", "reason": "Excalidraw's encryption post documents browser-side AES-GCM encryption with keys stored in the URL fragment so the server never sees plaintext scenes.", "evidence": ["F4"] },
+    { "layer": "Canvas & UI library", "choice": "TypeScript, React, HTML5 Canvas & Rough.js", "label": "inferred", "reason": "The MIT-licensed excalidraw/excalidraw repository builds the whiteboard in TypeScript/React using HTML5 Canvas and Rough.js.", "evidence": ["F2", "F3"] },
+    { "layer": "Collaboration & E2EE", "choice": "WebCrypto AES-GCM & WebSocket room relay", "label": "inferred", "reason": "Excalidraw's encryption post documents browser-side AES-GCM encryption with keys stored in the URL fragment so the server never sees plaintext scenes.", "evidence": ["F4"] },
     { "layer": "Excalidraw+ cloud backend", "choice": "Managed cloud API & encrypted blob storage", "label": "inferred", "reason": "Commercial Excalidraw+ workspaces add cloud persistence, team folders and billing on top of the open-source editor.", "evidence": [] }
   ],
   "alternatives": [
@@ -86,10 +86,10 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Excalidraw serves its web application on Vercel with edge caching and HSTS enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Excalidraw is an MIT-licensed open-source TypeScript/React virtual whiteboard supporting JSON, SVG and PNG exports.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F3", "claim": "Excalidraw publishes the @excalidraw/excalidraw React component and imperative API for embedding and programmatically controlling the canvas.", "sourceId": "S3", "label": "stated", "topic": "api" },
-    { "id": "F4", "claim": "Excalidraw encrypts live collaboration rooms end-to-end in the browser using WebCrypto AES-GCM with decryption keys kept in the URL fragment.", "sourceId": "S4", "label": "stated", "topic": "security" },
-    { "id": "F5", "claim": "Excalidraw's core editor and live rooms are free, while Excalidraw+ offers paid hosted team workspaces, cloud storage and collaboration controls.", "sourceId": "S5", "label": "stated", "topic": "pricing" }
+    { "id": "F2", "claim": "Excalidraw is an MIT-licensed open-source TypeScript/React virtual whiteboard supporting JSON, SVG and PNG exports.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F3", "claim": "Excalidraw publishes the @excalidraw/excalidraw React component and imperative API for embedding and programmatically controlling the canvas.", "sourceId": "S3", "label": "inferred", "topic": "api" },
+    { "id": "F4", "claim": "Excalidraw encrypts live collaboration rooms end-to-end in the browser using WebCrypto AES-GCM with decryption keys kept in the URL fragment.", "sourceId": "S4", "label": "inferred", "topic": "security" },
+    { "id": "F5", "claim": "Excalidraw's core editor and live rooms are free, while Excalidraw+ offers paid hosted team workspaces, cloud storage and collaboration controls.", "sourceId": "S5", "label": "inferred", "topic": "pricing" }
   ],
   "gaps": [
     "Server-side architecture of the commercial Excalidraw+ workspace backend is closed-source.",

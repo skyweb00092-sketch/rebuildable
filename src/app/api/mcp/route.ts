@@ -6,6 +6,7 @@ import { analyzeGitHubRepo } from "@/lib/repo-analyzer";
 import { findArchitecturalTwins } from "@/lib/similarity";
 import { DIFFICULTY_LABELS, lockInScore, overallScore, tierDays } from "@/lib/scoring";
 import { buildAgentsMd } from "@/lib/kickoff";
+import { getRateLimitKeys } from "@/lib/client-ip";
 import type { Teardown } from "@/lib/schema";
 
 /**
@@ -167,20 +168,14 @@ const globalForMcpRl = globalThis as unknown as {
   __mcpRateLimitFallback?: Map<string, { count: number; windowStart: number }>;
 };
 
-function getMcpRateLimitConfig(): { max: number; windowSec: number } {
+function getMcpRateLimitConfig(): { max: number; globalMax: number; windowSec: number } {
   const envMax = Number.parseInt(process.env.MCP_RATE_LIMIT_MAX || "", 10);
+  const envGlobalMax = Number.parseInt(process.env.MCP_GLOBAL_RATE_LIMIT_MAX || "", 10);
   const envWin = Number.parseInt(process.env.MCP_RATE_LIMIT_WINDOW_SEC || "", 10);
-  return {
-    max: Number.isFinite(envMax) && envMax > 0 ? envMax : 30,
-    windowSec: Number.isFinite(envWin) && envWin > 0 ? envWin : 60,
-  };
-}
-
-function getClientKey(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  const client = (fwd || realIp || "local").slice(0, 128);
-  return `mcp:${client}`;
+  const max = Number.isFinite(envMax) && envMax > 0 ? envMax : 30;
+  const globalMax = Number.isFinite(envGlobalMax) && envGlobalMax > 0 ? envGlobalMax : Math.max(max * 4, max);
+  const windowSec = Number.isFinite(envWin) && envWin > 0 ? envWin : 60;
+  return { max, globalMax, windowSec };
 }
 
 function memoryRateLimit(key: string, max: number, windowSec: number, now: number): RateLimitOutcome {
@@ -210,11 +205,7 @@ function memoryRateLimit(key: string, max: number, windowSec: number, now: numbe
   };
 }
 
-async function checkMcpRateLimit(req: NextRequest): Promise<RateLimitOutcome> {
-  const { max, windowSec } = getMcpRateLimitConfig();
-  const key = getClientKey(req);
-  const now = Math.floor(Date.now() / 1000);
-
+async function consumeMcpBucket(key: string, max: number, windowSec: number, now: number): Promise<RateLimitOutcome> {
   try {
     const c = await db();
     const res = await c.execute({
@@ -241,6 +232,27 @@ async function checkMcpRateLimit(req: NextRequest): Promise<RateLimitOutcome> {
   } catch {
     return memoryRateLimit(key, max, windowSec, now);
   }
+}
+
+async function checkMcpRateLimit(req: NextRequest): Promise<RateLimitOutcome> {
+  const { max, globalMax, windowSec } = getMcpRateLimitConfig();
+  const { clientKey, globalKey } = getRateLimitKeys(req, "mcp");
+  const now = Math.floor(Date.now() / 1000);
+
+  const clientOutcome = await consumeMcpBucket(clientKey, max, windowSec, now);
+  if (!clientOutcome.allowed) {
+    return clientOutcome;
+  }
+
+  const globalOutcome = await consumeMcpBucket(globalKey, globalMax, windowSec, now);
+  if (!globalOutcome.allowed) {
+    return globalOutcome;
+  }
+
+  return {
+    ...clientOutcome,
+    remaining: Math.min(clientOutcome.remaining, globalOutcome.remaining),
+  };
 }
 
 function rateLimitHeaders(rl: RateLimitOutcome): Record<string, string> {

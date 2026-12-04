@@ -57,8 +57,8 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "Cloudflare in front of Google Cloud", "label": "observed", "reason": "Response headers on linear.app show server: cloudflare, cf-ray and via: 1.1 google.", "evidence": ["F1", "F2"] },
-    { "layer": "Client sync & UI", "choice": "TypeScript, React, MobX & IndexedDB sync engine", "label": "stated", "reason": "Linear's founders and engineers have publicly detailed their custom local-first IndexedDB + delta sync architecture in talks and posts.", "evidence": ["F3"] },
-    { "layer": "Public API", "choice": "GraphQL API with official TypeScript SDK", "label": "stated", "reason": "Linear exposes its entire issue/project model through a documented GraphQL API.", "evidence": ["F4"] },
+    { "layer": "Client sync & UI", "choice": "TypeScript, React, MobX & IndexedDB sync engine", "label": "inferred", "reason": "Linear's founders and engineers have publicly detailed their custom local-first IndexedDB + delta sync architecture in talks and posts.", "evidence": ["F3"] },
+    { "layer": "Public API", "choice": "GraphQL API with official TypeScript SDK", "label": "inferred", "reason": "Linear exposes its entire issue/project model through a documented GraphQL API.", "evidence": ["F4"] },
     { "layer": "Database", "choice": "PostgreSQL", "label": "inferred", "reason": "Relational workspace, issue and sync-delta records fit Postgres cleanly.", "evidence": [] },
     { "layer": "Desktop client", "choice": "Electron", "label": "inferred", "reason": "Cross-platform desktop app sharing the React/IndexedDB sync client.", "evidence": [] }
   ],
@@ -89,11 +89,11 @@
   "facts": [
     { "id": "F1", "claim": "Linear routes traffic through Cloudflare with HSTS enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=63072000; includeSubDomains", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Response headers indicate Google Cloud infrastructure behind Cloudflare.", "quote": "via: 1.1 google", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Linear powers its instant UI with a custom local-first sync engine that hydrates workspace graphs into IndexedDB and streams incremental deltas.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F4", "claim": "Linear exposes a documented GraphQL API and webhooks for programmatic read/write access across issues, projects and teams.", "sourceId": "S3", "label": "stated", "topic": "api" },
-    { "id": "F5", "claim": "Linear provides two-way GitHub integration that automatically links pull requests and updates issue statuses on merge.", "sourceId": "S6", "label": "stated", "topic": "feature" },
-    { "id": "F6", "claim": "Workspaces can export issues to CSV from settings or extract full data programmatically via the GraphQL API.", "sourceId": "S4", "label": "stated", "topic": "export" },
-    { "id": "F7", "claim": "API access and CSV export are included across plans, while SAML SSO and audit logs require Enterprise.", "sourceId": "S5", "label": "stated", "topic": "pricing" }
+    { "id": "F3", "claim": "Linear powers its instant UI with a custom local-first sync engine that hydrates workspace graphs into IndexedDB and streams incremental deltas.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F4", "claim": "Linear exposes a documented GraphQL API and webhooks for programmatic read/write access across issues, projects and teams.", "sourceId": "S3", "label": "inferred", "topic": "api" },
+    { "id": "F5", "claim": "Linear provides two-way GitHub integration that automatically links pull requests and updates issue statuses on merge.", "sourceId": "S6", "label": "inferred", "topic": "feature" },
+    { "id": "F6", "claim": "Workspaces can export issues to CSV from settings or extract full data programmatically via the GraphQL API.", "sourceId": "S4", "label": "inferred", "topic": "export" },
+    { "id": "F7", "claim": "API access and CSV export are included across plans, while SAML SSO and audit logs require Enterprise.", "sourceId": "S5", "label": "inferred", "topic": "pricing" }
   ],
   "gaps": [
     "Internal database engine and sync-server sharding topology beyond public engineering posts are not disclosed.",

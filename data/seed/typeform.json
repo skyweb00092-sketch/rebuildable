@@ -57,7 +57,7 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "Cloudflare in front of Amazon CloudFront (with Lambda@Edge)", "label": "observed", "reason": "Response headers show CloudFront LambdaGeneratedResponse on typeform.com and Cloudflare + CloudFront on www.typeform.com.", "evidence": ["F1", "F2"] },
-    { "layer": "Form APIs", "choice": "JSON REST APIs (Create, Responses, Webhooks)", "label": "stated", "reason": "Typeform documents public REST APIs for programmatically generating forms and retrieving responses.", "evidence": ["F4"] },
+    { "layer": "Form APIs", "choice": "JSON REST APIs (Create, Responses, Webhooks)", "label": "inferred", "reason": "Typeform documents public REST APIs for programmatically generating forms and retrieving responses.", "evidence": ["F4"] },
     { "layer": "Frontend renderer", "choice": "React & TypeScript + Embed SDK", "label": "inferred", "reason": "Interactive form player, visual builder and npm-distributed embed SDK built in TypeScript/React.", "evidence": ["F3"] },
     { "layer": "Backend & storage", "choice": "Microservices (Go/Node) + PostgreSQL & object storage", "label": "inferred", "reason": "Versioned JSON form definitions, response records and webhook queues fit standard relational + queue architecture.", "evidence": [] }
   ],
@@ -88,10 +88,10 @@
   "facts": [
     { "id": "F1", "claim": "typeform.com serves responses via Amazon CloudFront with Lambda@Edge.", "quote": "server: CloudFront … x-cache: LambdaGeneratedResponse from cloudfront", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "www.typeform.com routes traffic through Cloudflare in front of Amazon CloudFront.", "quote": "server: cloudflare … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Typeform delivers one-question-at-a-time forms with conditional logic jumps, answer recall, hidden fields and quiz scoring.", "sourceId": "S3", "label": "stated", "topic": "feature" },
-    { "id": "F4", "claim": "Typeform publishes public Create, Responses and Webhooks REST APIs alongside an official Embed SDK.", "sourceId": "S4", "label": "stated", "topic": "api" },
-    { "id": "F5", "claim": "Monthly response limits, branding removal, custom domains, redirect-on-completion and HIPAA/SSO are tiered across paid plans.", "sourceId": "S5", "label": "stated", "topic": "pricing" },
-    { "id": "F6", "claim": "Users can export form responses to CSV and XLSX spreadsheets from the results dashboard.", "sourceId": "S6", "label": "stated", "topic": "export" }
+    { "id": "F3", "claim": "Typeform delivers one-question-at-a-time forms with conditional logic jumps, answer recall, hidden fields and quiz scoring.", "sourceId": "S3", "label": "inferred", "topic": "feature" },
+    { "id": "F4", "claim": "Typeform publishes public Create, Responses and Webhooks REST APIs alongside an official Embed SDK.", "sourceId": "S4", "label": "inferred", "topic": "api" },
+    { "id": "F5", "claim": "Monthly response limits, branding removal, custom domains, redirect-on-completion and HIPAA/SSO are tiered across paid plans.", "sourceId": "S5", "label": "inferred", "topic": "pricing" },
+    { "id": "F6", "claim": "Users can export form responses to CSV and XLSX spreadsheets from the results dashboard.", "sourceId": "S6", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal backend language mix and database architecture are not publicly documented.",

@@ -9,6 +9,7 @@ export async function GET() {
     headers: {
       "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
       "X-Rebuildable-Eval-Version": String(report.version),
+      "X-Rebuildable-Eval-Tests": String(report.groundingStress.total),
     },
   });
 }

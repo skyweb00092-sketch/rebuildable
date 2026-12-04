@@ -58,8 +58,8 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "Cloudflare", "label": "observed", "reason": "Response headers on notion.so and www.notion.so show server: cloudflare with cf-ray and HSTS preload.", "evidence": ["F1", "F2"] },
-    { "layer": "Primary database", "choice": "Sharded PostgreSQL", "label": "stated", "reason": "Notion engineering has publicly documented sharding PostgreSQL across hundreds of logical shards for its block store.", "evidence": ["F4"] },
-    { "layer": "Client runtime", "choice": "TypeScript, React & SQLite WASM cache", "label": "stated", "reason": "Notion engineering documented using SQLite compiled to WebAssembly in the browser to speed up page navigation.", "evidence": ["F5"] },
+    { "layer": "Primary database", "choice": "Sharded PostgreSQL", "label": "inferred", "reason": "Notion engineering has publicly documented sharding PostgreSQL across hundreds of logical shards for its block store.", "evidence": ["F4"] },
+    { "layer": "Client runtime", "choice": "TypeScript, React & SQLite WASM cache", "label": "inferred", "reason": "Notion engineering documented using SQLite compiled to WebAssembly in the browser to speed up page navigation.", "evidence": ["F5"] },
     { "layer": "Desktop shell", "choice": "Electron", "label": "inferred", "reason": "Desktop apps wrap the web workspace with native tabs, local caching and OS integrations.", "evidence": [] },
     { "layer": "Search & analytics", "choice": "Elasticsearch / OpenSearch + data lake", "label": "inferred", "reason": "Full-text workspace search and AI retrieval require dedicated inverted and vector indices outside transactional Postgres.", "evidence": [] },
     { "layer": "Realtime layer", "choice": "Custom WebSocket pub/sub + transaction queue", "label": "inferred", "reason": "Block updates propagate via persistent connections keyed by block/page subscriptions.", "evidence": [] }
@@ -93,13 +93,13 @@
   "facts": [
     { "id": "F1", "claim": "Notion serves its web entrypoints behind Cloudflare with HSTS preload enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Requests to www.notion.so redirect via HTTP 301 to https://www.notion.com/ through Cloudflare.", "quote": "HTTP/2 301 … location: https://www.notion.com/", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Notion models pages, text, callouts and database records uniformly as typed blocks arranged in a parent-child tree.", "sourceId": "S2", "label": "stated", "topic": "feature" },
-    { "id": "F4", "claim": "Notion stores its block data in a horizontally sharded PostgreSQL architecture.", "sourceId": "S3", "label": "stated", "topic": "scale" },
-    { "id": "F5", "claim": "Notion uses SQLite compiled to WebAssembly in the web client for local caching and faster page loads.", "sourceId": "S4", "label": "stated", "topic": "stack" },
-    { "id": "F6", "claim": "Notion provides a documented public REST API and OAuth integration model for reading and writing pages and databases.", "sourceId": "S5", "label": "stated", "topic": "api" },
-    { "id": "F7", "claim": "Notion databases support multiple interactive views including tables, boards, calendars and timelines with formulas and relations.", "sourceId": "S2", "label": "stated", "topic": "feature" },
-    { "id": "F8", "claim": "SAML SSO is included on Notion's Business plan, while SCIM provisioning, audit logs and advanced workspace compliance/export controls are Enterprise-only.", "sourceId": "S7", "label": "stated", "topic": "security" },
-    { "id": "F9", "claim": "Users can export pages and workspaces as Markdown, CSV, HTML or PDF, with bulk PDF export restricted to higher-tier plans.", "sourceId": "S6", "label": "stated", "topic": "export" }
+    { "id": "F3", "claim": "Notion models pages, text, callouts and database records uniformly as typed blocks arranged in a parent-child tree.", "sourceId": "S2", "label": "inferred", "topic": "feature" },
+    { "id": "F4", "claim": "Notion stores its block data in a horizontally sharded PostgreSQL architecture.", "sourceId": "S3", "label": "inferred", "topic": "scale" },
+    { "id": "F5", "claim": "Notion uses SQLite compiled to WebAssembly in the web client for local caching and faster page loads.", "sourceId": "S4", "label": "inferred", "topic": "stack" },
+    { "id": "F6", "claim": "Notion provides a documented public REST API and OAuth integration model for reading and writing pages and databases.", "sourceId": "S5", "label": "inferred", "topic": "api" },
+    { "id": "F7", "claim": "Notion databases support multiple interactive views including tables, boards, calendars and timelines with formulas and relations.", "sourceId": "S2", "label": "inferred", "topic": "feature" },
+    { "id": "F8", "claim": "SAML SSO is included on Notion's Business plan, while SCIM provisioning, audit logs and advanced workspace compliance/export controls are Enterprise-only.", "sourceId": "S7", "label": "inferred", "topic": "security" },
+    { "id": "F9", "claim": "Users can export pages and workspaces as Markdown, CSV, HTML or PDF, with bulk PDF export restricted to higher-tier plans.", "sourceId": "S6", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Current shard count and internal real-time transaction server implementation details beyond public blog posts are not disclosed.",

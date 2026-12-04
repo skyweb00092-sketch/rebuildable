@@ -13,12 +13,13 @@ const PRIMARY_LINKS = [
 ] as const;
 
 const TOOL_LINKS = [
+  { href: "/tools/fork-readiness", label: "GitHub fork-readiness", desc: "License, velocity & bus factor (0–100)" },
   { href: "/tools/estimate", label: "Estimate calculator", desc: "Team size, scope & budget" },
-  { href: "/tools/fork-readiness", label: "GitHub fork-readiness", desc: "Score any OSS repo (0–100)" },
   { href: "/tools/stack-checker", label: "Stack checker", desc: "Headers, scripts, DNS & security" },
   { href: "/lock-in", label: "Lock-in & portability", desc: "Export & API signals" },
   { href: "/alternatives", label: "Open-source alternatives", desc: "Self-hostable prior art" },
   { href: "/badge", label: "Difficulty badges", desc: "Embeddable SVG for READMEs" },
+  { href: "/generate", label: "Teardown generator", desc: "Analyze any public URL" },
 ] as const;
 
 /**
@@ -49,7 +50,7 @@ export function MobileNav() {
   const close = () => setOpen(false);
 
   return (
-    <>
+    <div className="mobile-nav-root">
       <button
         ref={triggerRef}
         type="button"
@@ -112,14 +113,14 @@ export function MobileNav() {
                 <Link href="/methodology" className="small muted link" onClick={close}>
                   Methodology
                 </Link>
-                <Link href="/generate" className="btn accent sm" onClick={close}>
-                  New teardown →
+                <Link href="/tools/fork-readiness" className="btn accent sm" onClick={close}>
+                  Audit repo →
                 </Link>
               </div>
             </div>
           </nav>
         </>
       )}
-    </>
+    </div>
   );
 }

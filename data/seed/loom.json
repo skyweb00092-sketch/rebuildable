@@ -58,8 +58,8 @@
   "stack": [
     { "layer": "Edge / CDN", "choice": "Amazon CloudFront in front of Vercel (marketing)", "label": "observed", "reason": "loom.com responds from CloudFront with HSTS preload, and www.loom.com serves from Vercel behind CloudFront.", "evidence": ["F1", "F2"] },
     { "layer": "Video ingest & streaming", "choice": "Chunked upload + HLS/MP4 transcoding pipeline", "label": "inferred", "reason": "Instant share links and adaptive playback require multipart streaming uploads and cloud transcoding workers.", "evidence": ["F3"] },
-    { "layer": "Speech & AI layer", "choice": "ASR transcription + LLM summarisation", "label": "stated", "reason": "Loom automatically generates searchable transcripts, captions, chapters and summaries for recordings.", "evidence": ["F5"] },
-    { "layer": "Desktop & browser capture", "choice": "Native/Electron desktop app + Chrome extension", "label": "stated", "reason": "Loom distributes desktop apps for macOS/Windows alongside a Chrome extension and web recorder.", "evidence": ["F3"] },
+    { "layer": "Speech & AI layer", "choice": "ASR transcription + LLM summarisation", "label": "inferred", "reason": "Loom automatically generates searchable transcripts, captions, chapters and summaries for recordings.", "evidence": ["F5"] },
+    { "layer": "Desktop & browser capture", "choice": "Native/Electron desktop app + Chrome extension", "label": "inferred", "reason": "Loom distributes desktop apps for macOS/Windows alongside a Chrome extension and web recorder.", "evidence": ["F3"] },
     { "layer": "Database", "choice": "PostgreSQL + object storage (S3)", "label": "inferred", "reason": "Relational workspace/comment/analytics metadata paired with S3 for video blobs.", "evidence": [] }
   ],
   "alternatives": [
@@ -89,11 +89,11 @@
   "facts": [
     { "id": "F1", "claim": "Loom's apex domain responds via Amazon CloudFront with HSTS preload enabled.", "quote": "server: CloudFront … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "www.loom.com is hosted on Vercel behind Amazon CloudFront.", "quote": "server: Vercel … x-vercel-cache: HIT … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S2", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Loom offers macOS, Windows, Chrome extension and web screen-and-camera recorders that produce instant shareable video links.", "sourceId": "S3", "label": "stated", "topic": "feature" },
-    { "id": "F4", "claim": "Loom exposes oEmbed support and developer SDKs for embedding players and recording flows in external web apps.", "sourceId": "S4", "label": "stated", "topic": "api" },
-    { "id": "F5", "claim": "Loom generates automated transcripts, captions, chapters, filler-word removal and video summaries.", "sourceId": "S5", "label": "stated", "topic": "feature" },
-    { "id": "F6", "claim": "Loom's free Starter tier limits users to 25 videos and 5-minute recordings, with AI features and enterprise SSO/admin controls on paid plans.", "sourceId": "S6", "label": "stated", "topic": "pricing" },
-    { "id": "F7", "claim": "Users can download individual recordings as MP4 files from the video page.", "sourceId": "S7", "label": "stated", "topic": "export" }
+    { "id": "F3", "claim": "Loom offers macOS, Windows, Chrome extension and web screen-and-camera recorders that produce instant shareable video links.", "sourceId": "S3", "label": "inferred", "topic": "feature" },
+    { "id": "F4", "claim": "Loom exposes oEmbed support and developer SDKs for embedding players and recording flows in external web apps.", "sourceId": "S4", "label": "inferred", "topic": "api" },
+    { "id": "F5", "claim": "Loom generates automated transcripts, captions, chapters, filler-word removal and video summaries.", "sourceId": "S5", "label": "inferred", "topic": "feature" },
+    { "id": "F6", "claim": "Loom's free Starter tier limits users to 25 videos and 5-minute recordings, with AI features and enterprise SSO/admin controls on paid plans.", "sourceId": "S6", "label": "inferred", "topic": "pricing" },
+    { "id": "F7", "claim": "Users can download individual recordings as MP4 files from the video page.", "sourceId": "S7", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal transcoding vendor/cluster details and storage retention cost structure are not public.",

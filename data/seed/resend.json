@@ -58,8 +58,8 @@
   "stack": [
     { "layer": "Edge / Web hosting", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on resend.com return server: Vercel, x-vercel-cache: HIT and HSTS.", "evidence": ["F1"] },
     { "layer": "Web framework", "choice": "Next.js", "label": "observed", "reason": "Response headers on resend.com advertise x-powered-by: Next.js and x-nextjs-prerender: 1.", "evidence": ["F2"] },
-    { "layer": "Template engine", "choice": "React Email (TypeScript / React)", "label": "stated", "reason": "Resend maintains the open-source resend/react-email repository for authoring transactional templates as React components.", "evidence": ["F5"] },
-    { "layer": "Public API & delivery", "choice": "REST API, SMTP interface & signed webhooks", "label": "stated", "reason": "Resend's API and webhook docs detail REST endpoints, SMTP credentials and event webhooks for sent, delivered, bounced and complained states.", "evidence": ["F3", "F6"] },
+    { "layer": "Template engine", "choice": "React Email (TypeScript / React)", "label": "inferred", "reason": "Resend maintains the open-source resend/react-email repository for authoring transactional templates as React components.", "evidence": ["F5"] },
+    { "layer": "Public API & delivery", "choice": "REST API, SMTP interface & signed webhooks", "label": "inferred", "reason": "Resend's API and webhook docs detail REST endpoints, SMTP credentials and event webhooks for sent, delivered, bounced and complained states.", "evidence": ["F3", "F6"] },
     { "layer": "Queues & mail relay", "choice": "AWS SES, managed queues & PostgreSQL", "label": "inferred", "reason": "Multi-region transactional sending, idempotent job queuing and relational domain/log metadata fit Postgres plus AWS SES/MTA workers.", "evidence": [] }
   ],
   "alternatives": [
@@ -91,13 +91,13 @@
   "facts": [
     { "id": "F1", "claim": "Resend serves its web properties on Vercel with HSTS and edge caching enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Resend's web application runs on Next.js with static prerendering headers.", "quote": "x-powered-by: Next.js … x-nextjs-prerender: 1", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Resend provides a documented REST API, SMTP interface and official SDKs for transactional and batch email delivery.", "sourceId": "S3", "label": "stated", "topic": "api" },
-    { "id": "F4", "claim": "Resend requires custom domain DNS verification using DKIM and SPF records to authenticate senders and improve deliverability.", "sourceId": "S4", "label": "stated", "topic": "feature" },
-    { "id": "F5", "claim": "Resend maintains the MIT-licensed React Email library so developers can author and preview email templates in React and TypeScript.", "sourceId": "S5", "label": "stated", "topic": "stack" },
-    { "id": "F6", "claim": "Resend delivers real-time webhook notifications for email lifecycle events including sent, delivered, bounced and complained.", "sourceId": "S6", "label": "stated", "topic": "api" },
-    { "id": "F7", "claim": "Resend offers a free tier with API/SMTP sending, while paid plans scale monthly volume, webhook endpoint limits, data retention, SSO and dedicated IPs ($30/mo add-on on Scale).", "sourceId": "S7", "label": "stated", "topic": "pricing" },
-    { "id": "F8", "claim": "Resend publishes security and compliance controls including SOC 2 Type II, encryption and abuse protections across its email platform.", "sourceId": "S8", "label": "stated", "topic": "security" },
-    { "id": "F9", "claim": "Resend manages broadcast contacts and subscription statuses via its dashboard CSV workflows and Contacts REST API.", "sourceId": "S2", "label": "stated", "topic": "export" }
+    { "id": "F3", "claim": "Resend provides a documented REST API, SMTP interface and official SDKs for transactional and batch email delivery.", "sourceId": "S3", "label": "inferred", "topic": "api" },
+    { "id": "F4", "claim": "Resend requires custom domain DNS verification using DKIM and SPF records to authenticate senders and improve deliverability.", "sourceId": "S4", "label": "inferred", "topic": "feature" },
+    { "id": "F5", "claim": "Resend maintains the MIT-licensed React Email library so developers can author and preview email templates in React and TypeScript.", "sourceId": "S5", "label": "inferred", "topic": "stack" },
+    { "id": "F6", "claim": "Resend delivers real-time webhook notifications for email lifecycle events including sent, delivered, bounced and complained.", "sourceId": "S6", "label": "inferred", "topic": "api" },
+    { "id": "F7", "claim": "Resend offers a free tier with API/SMTP sending, while paid plans scale monthly volume, webhook endpoint limits, data retention, SSO and dedicated IPs ($30/mo add-on on Scale).", "sourceId": "S7", "label": "inferred", "topic": "pricing" },
+    { "id": "F8", "claim": "Resend publishes security and compliance controls including SOC 2 Type II, encryption and abuse protections across its email platform.", "sourceId": "S8", "label": "inferred", "topic": "security" },
+    { "id": "F9", "claim": "Resend manages broadcast contacts and subscription statuses via its dashboard CSV workflows and Contacts REST API.", "sourceId": "S2", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Exact split between AWS SES infrastructure and proprietary SMTP/MTA relays is not publicly detailed.",

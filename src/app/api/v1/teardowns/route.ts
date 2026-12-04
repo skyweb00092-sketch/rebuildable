@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listSummaries, rateLimit } from "@/lib/repo";
 import { createJob, resolveProvider } from "@/lib/engine";
+import { getRateLimitKeys } from "@/lib/client-ip";
+
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
@@ -40,8 +43,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!(await rateLimit(`gen:${ip}`, 10, 3600))) {
+  const { clientKey, globalKey } = getRateLimitKeys(req, "gen");
+  const [clientOk, globalOk] = await Promise.all([
+    rateLimit(clientKey, 10, 3600),
+    rateLimit(globalKey, 40, 3600),
+  ]);
+  if (!clientOk || !globalOk) {
     return NextResponse.json({ error: "Rate limit reached (10 generations/hour). Try again later." }, { status: 429 });
   }
   const body = await req.json().catch(() => null);

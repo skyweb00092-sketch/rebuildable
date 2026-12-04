@@ -57,9 +57,9 @@
   ],
   "stack": [
     { "layer": "Web server / edge", "choice": "nginx", "label": "observed", "reason": "Response headers on stripe.com show server: nginx with 2-year HSTS preload.", "evidence": ["F1"] },
-    { "layer": "Core API runtime", "choice": "Ruby with Sorbet static typing + Go / Java services", "label": "stated", "reason": "Stripe built and open-sourced Sorbet to type-check its large Ruby monolith alongside Go and Java infrastructure services.", "evidence": ["F4"] },
-    { "layer": "API design", "choice": "Date-versioned REST API with mandatory idempotency", "label": "stated", "reason": "Stripe engineering publicly documented its backwards-compatible API versioning and idempotency architecture.", "evidence": ["F2"] },
-    { "layer": "Fraud & ML", "choice": "Real-time ML scoring pipeline (Radar)", "label": "stated", "reason": "Stripe documents synchronous machine-learning fraud scoring evaluated on every transaction.", "evidence": ["F5"] },
+    { "layer": "Core API runtime", "choice": "Ruby with Sorbet static typing + Go / Java services", "label": "inferred", "reason": "Stripe built and open-sourced Sorbet to type-check its large Ruby monolith alongside Go and Java infrastructure services.", "evidence": ["F4"] },
+    { "layer": "API design", "choice": "Date-versioned REST API with mandatory idempotency", "label": "inferred", "reason": "Stripe engineering publicly documented its backwards-compatible API versioning and idempotency architecture.", "evidence": ["F2"] },
+    { "layer": "Fraud & ML", "choice": "Real-time ML scoring pipeline (Radar)", "label": "inferred", "reason": "Stripe documents synchronous machine-learning fraud scoring evaluated on every transaction.", "evidence": ["F5"] },
     { "layer": "Database & ledger", "choice": "Sharded MongoDB / internal Ledger & Postgres", "label": "inferred", "reason": "Stripe historically scaled document stores alongside specialised immutable ledger services for accounting correctness.", "evidence": [] }
   ],
   "alternatives": [
@@ -90,13 +90,13 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Stripe serves its public web entrypoint via nginx with a two-year HSTS preload policy.", "quote": "server: nginx … strict-transport-security: max-age=63072000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Stripe maintains date-pinned backwards-compatible REST API versions, idempotency keys and isolated PCI payment UI components.", "sourceId": "S2", "label": "stated", "topic": "api" },
-    { "id": "F3", "claim": "Stripe supports global card networks and dozens of regional bank and wallet payment methods across regulated markets.", "sourceId": "S3", "label": "stated", "topic": "platform" },
-    { "id": "F4", "claim": "Stripe builds its core Ruby backend using Sorbet static typing alongside compiled backend services.", "sourceId": "S4", "label": "stated", "topic": "stack" },
-    { "id": "F5", "claim": "Stripe Radar runs real-time machine-learning fraud detection trained across transactions processed on the Stripe network.", "sourceId": "S5", "label": "stated", "topic": "feature" },
-    { "id": "F6", "claim": "Stripe Connect handles multi-party marketplace splits, sub-merchant KYC onboarding and global payouts.", "sourceId": "S6", "label": "stated", "topic": "feature" },
-    { "id": "F7", "claim": "Exporting raw customer card PAN data out of Stripe requires the receiving processor to hold PCI-DSS Level 1 attestation.", "sourceId": "S7", "label": "stated", "topic": "export" },
-    { "id": "F8", "claim": "Stripe provides Dashboard CSV exports and API access for all accounts, while SQL-based Sigma and Data Pipeline exports are paid products.", "sourceId": "S8", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Stripe maintains date-pinned backwards-compatible REST API versions, idempotency keys and isolated PCI payment UI components.", "sourceId": "S2", "label": "inferred", "topic": "api" },
+    { "id": "F3", "claim": "Stripe supports global card networks and dozens of regional bank and wallet payment methods across regulated markets.", "sourceId": "S3", "label": "inferred", "topic": "platform" },
+    { "id": "F4", "claim": "Stripe builds its core Ruby backend using Sorbet static typing alongside compiled backend services.", "sourceId": "S4", "label": "inferred", "topic": "stack" },
+    { "id": "F5", "claim": "Stripe Radar runs real-time machine-learning fraud detection trained across transactions processed on the Stripe network.", "sourceId": "S5", "label": "inferred", "topic": "feature" },
+    { "id": "F6", "claim": "Stripe Connect handles multi-party marketplace splits, sub-merchant KYC onboarding and global payouts.", "sourceId": "S6", "label": "inferred", "topic": "feature" },
+    { "id": "F7", "claim": "Exporting raw customer card PAN data out of Stripe requires the receiving processor to hold PCI-DSS Level 1 attestation.", "sourceId": "S7", "label": "inferred", "topic": "export" },
+    { "id": "F8", "claim": "Stripe provides Dashboard CSV exports and API access for all accounts, while SQL-based Sigma and Data Pipeline exports are paid products.", "sourceId": "S8", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal ledger storage topology and card-network switch latency figures are proprietary.",

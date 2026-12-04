@@ -1,6 +1,10 @@
 import "server-only";
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
+import type { Readable } from "node:stream";
+import zlib from "node:zlib";
 import robotsParser from "robots-parser";
 import * as cheerio from "cheerio";
 
@@ -132,7 +136,34 @@ export function normalizeTargetUrl(raw: string): URL {
   return u;
 }
 
-export async function assertPublicHost(hostname: string): Promise<void> {
+export type PinnedAddress = {
+  address: string;
+  family: 4 | 6;
+};
+
+export type DnsLookupFn = (hostname: string) => Promise<PinnedAddress[]>;
+
+async function defaultDnsLookup(hostname: string): Promise<PinnedAddress[]> {
+  const addrs = await dns.lookup(hostname, { all: true }).catch(() => []);
+  return addrs
+    .filter((a) => a.family === 4 || a.family === 6)
+    .map((a) => ({ address: a.address, family: a.family as 4 | 6 }));
+}
+
+let activeDnsLookup: DnsLookupFn = defaultDnsLookup;
+
+/**
+ * Test helper to override DNS resolution (e.g., to simulate DNS rebinding deterministically).
+ * Pass `null` to restore the default `node:dns/promises` resolver.
+ */
+export function setDnsLookupForTesting(fn: DnsLookupFn | null): void {
+  activeDnsLookup = fn ?? defaultDnsLookup;
+}
+
+export async function assertPublicHost(
+  hostname: string,
+  lookupFn: DnsLookupFn = activeDnsLookup,
+): Promise<PinnedAddress> {
   const bare = hostname.trim().replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
   if (!bare) throw new SsrfBlockedError("Empty hostname is not allowed");
   if (
@@ -143,15 +174,22 @@ export async function assertPublicHost(hostname: string): Promise<void> {
   ) {
     throw new SsrfBlockedError("Private or local addresses are not allowed");
   }
-  if (net.isIP(bare)) {
+  const literalFamily = net.isIP(bare);
+  if (literalFamily === 4 || literalFamily === 6) {
     if (isPrivateIp(bare)) throw new SsrfBlockedError("Private IP addresses are not allowed");
-    return;
+    return { address: bare, family: literalFamily };
   }
-  const addrs = await dns.lookup(bare, { all: true }).catch(() => []);
+  const addrs = await lookupFn(bare).catch(() => []);
   if (!addrs.length) throw new Error(`Could not resolve ${bare}`);
   for (const a of addrs) {
     if (isPrivateIp(a.address)) throw new SsrfBlockedError("Private or local addresses are not allowed");
   }
+  const preferred = addrs.find((a) => a.family === 4) ?? addrs[0];
+  const detectedFamily = net.isIP(preferred.address);
+  if (detectedFamily !== 4 && detectedFamily !== 6) {
+    throw new SsrfBlockedError("Resolved address is not a valid IP");
+  }
+  return { address: preferred.address, family: detectedFamily };
 }
 
 export type SafeFetchResult = {
@@ -163,17 +201,250 @@ export type SafeFetchResult = {
   contentType: string;
 };
 
+export type PinnedHopRequest = {
+  url: URL;
+  pinned: PinnedAddress;
+  method: "GET" | "HEAD";
+  timeoutMs: number;
+  maxBytes: number;
+};
+
+export type PinnedHopResponse = {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+};
+
+export type PinnedTransportFn = (req: PinnedHopRequest) => Promise<PinnedHopResponse>;
+
+export type SafeFetchOptions = {
+  timeoutMs?: number;
+  maxBytes?: number;
+  method?: "GET" | "HEAD";
+  maxRedirects?: number;
+  lookupFn?: DnsLookupFn;
+  transport?: PinnedTransportFn;
+  onPin?: (info: { url: string; hostname: string; pinned: PinnedAddress }) => void;
+};
+
 const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+/**
+ * Custom Node `net.connect` / `http.request` `lookup` callback that always returns the
+ * already-validated pinned IP address without performing a second DNS lookup.
+ */
+export function createPinnedLookup(pinned: PinnedAddress): http.RequestOptions["lookup"] {
+  return ((_hostname: string, optionsOrCb: unknown, maybeCb?: unknown) => {
+    const cb = (typeof optionsOrCb === "function" ? optionsOrCb : maybeCb) as (
+      err: NodeJS.ErrnoException | null,
+      address: string | Array<{ address: string; family: number }>,
+      family?: number,
+    ) => void;
+    const opts =
+      typeof optionsOrCb === "object" && optionsOrCb !== null
+        ? (optionsOrCb as { all?: boolean })
+        : undefined;
+    process.nextTick(() => {
+      if (opts?.all) {
+        cb(null, [{ address: pinned.address, family: pinned.family }]);
+      } else {
+        cb(null, pinned.address, pinned.family);
+      }
+    });
+  }) as http.RequestOptions["lookup"];
+}
+
+function defaultPinnedTransport({
+  url,
+  pinned,
+  method,
+  timeoutMs,
+  maxBytes,
+}: PinnedHopRequest): Promise<PinnedHopResponse> {
+  return new Promise<PinnedHopResponse>((resolve, reject) => {
+    const isHttps = url.protocol === "https:";
+    const bareHostname = url.hostname.replace(/^\[|\]$/g, "");
+    const isIpLiteral = net.isIP(bareHostname) !== 0;
+    const port = url.port ? Number(url.port) : isHttps ? 443 : 80;
+    const reqPath = `${url.pathname || "/"}${url.search || ""}`;
+
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+
+    const cleanupTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+
+    const finishResolve = (res: PinnedHopResponse) => {
+      if (settled) return;
+      settled = true;
+      cleanupTimer();
+      resolve(res);
+    };
+
+    const finishReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      cleanupTimer();
+      reject(err instanceof Error ? err : new Error(String(err)));
+    };
+
+    const headers: Record<string, string> = {
+      host: url.host,
+      "user-agent": USER_AGENT,
+      accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br",
+      connection: "close",
+    };
+
+    const baseOpts: http.RequestOptions = {
+      protocol: url.protocol,
+      hostname: bareHostname,
+      port,
+      path: reqPath,
+      method,
+      headers,
+      agent: false,
+      lookup: createPinnedLookup(pinned),
+    };
+
+    const req = isHttps
+      ? https.request({
+          ...baseOpts,
+          servername: isIpLiteral ? undefined : bareHostname,
+        } as https.RequestOptions)
+      : http.request(baseOpts);
+
+    timer = setTimeout(() => {
+      const err = new Error(`Request timed out after ${timeoutMs}ms`);
+      finishReject(err);
+      req.destroy(err);
+    }, Math.max(1, timeoutMs));
+
+    req.on("error", (err) => {
+      finishReject(err);
+    });
+
+    req.on("response", (res) => {
+      const status = res.statusCode ?? 0;
+      const resHeaders: Record<string, string> = {};
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (typeof v === "string") {
+          resHeaders[k.toLowerCase()] = v;
+        } else if (Array.isArray(v)) {
+          resHeaders[k.toLowerCase()] = v.join(", ");
+        }
+      }
+
+      const isRedirect = REDIRECT_STATUSES.has(status) && Boolean(resHeaders["location"]);
+      if (isRedirect || method === "HEAD" || maxBytes <= 0) {
+        finishResolve({ status, headers: resHeaders, body: "" });
+        res.resume();
+        res.destroy();
+        req.destroy();
+        return;
+      }
+
+      const encoding = (resHeaders["content-encoding"] || "").toLowerCase().trim();
+      let stream: Readable = res;
+      let decompressor: zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | null = null;
+      if (encoding === "gzip" || encoding === "x-gzip") {
+        decompressor = zlib.createGunzip();
+        stream = res.pipe(decompressor);
+      } else if (encoding === "deflate") {
+        decompressor = zlib.createInflate();
+        stream = res.pipe(decompressor);
+      } else if (encoding === "br") {
+        decompressor = zlib.createBrotliDecompress();
+        stream = res.pipe(decompressor);
+      }
+
+      const chunks: Buffer[] = [];
+      let total = 0;
+      let rawBytes = 0;
+      const maxRawBytes = Math.max(maxBytes * 2, 2_000_000);
+
+      if (decompressor) {
+        res.on("data", (rawChunk: Buffer) => {
+          if (settled) return;
+          rawBytes += rawChunk.byteLength;
+          if (rawBytes > maxRawBytes) {
+            finishResolve({
+              status,
+              headers: resHeaders,
+              body: Buffer.concat(chunks).toString("utf8"),
+            });
+            decompressor?.destroy();
+            res.destroy();
+            req.destroy();
+          }
+        });
+        decompressor.on("error", (err) => {
+          if (settled) return;
+          finishReject(err);
+        });
+      }
+
+      res.on("error", (err) => {
+        finishReject(err);
+      });
+
+      stream.on("data", (chunk: Buffer | string) => {
+        if (settled) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        const remaining = maxBytes - total;
+        if (buf.byteLength >= remaining) {
+          if (remaining > 0) {
+            chunks.push(buf.subarray(0, remaining));
+            total += remaining;
+          }
+          finishResolve({
+            status,
+            headers: resHeaders,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+          decompressor?.destroy();
+          res.destroy();
+          req.destroy();
+          return;
+        }
+        chunks.push(buf);
+        total += buf.byteLength;
+      });
+
+      stream.on("end", () => {
+        finishResolve({
+          status,
+          headers: resHeaders,
+          body: Buffer.concat(chunks).toString("utf8"),
+        });
+      });
+
+      stream.on("close", () => {
+        if (!settled) {
+          finishReject(new Error("Connection closed before response completed"));
+        }
+      });
+    });
+
+    req.end();
+  });
+}
+
 export async function safeFetch(
   url: string,
-  opts: { timeoutMs?: number; maxBytes?: number; method?: "GET" | "HEAD"; maxRedirects?: number } = {},
+  opts: SafeFetchOptions = {},
 ): Promise<SafeFetchResult> {
   const timeoutMs = opts.timeoutMs ?? 8000;
   const maxBytes = opts.maxBytes ?? 600_000;
   const method = opts.method ?? "GET";
   const maxRedirects = Math.min(MAX_REDIRECTS, Math.max(0, opts.maxRedirects ?? MAX_REDIRECTS));
+  const lookupFn = opts.lookupFn ?? activeDnsLookup;
+  const transport = opts.transport ?? defaultPinnedTransport;
 
   let currentUrl: URL;
   try {
@@ -185,88 +456,58 @@ export async function safeFetch(
     throw new SsrfBlockedError("Only http and https URLs are supported");
   }
 
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), timeoutMs);
-  try {
-    for (let hop = 0; hop <= maxRedirects; hop++) {
-      if (currentUrl.protocol !== "http:" && currentUrl.protocol !== "https:") {
-        throw new SsrfBlockedError("Blocked redirect to unsupported protocol");
-      }
-      // Always resolve DNS and validate public IP BEFORE sending any request on this hop
-      await assertPublicHost(currentUrl.hostname);
-
-      const res = await fetch(currentUrl.toString(), {
-        method,
-        signal: ac.signal,
-        redirect: "manual",
-        headers: {
-          "user-agent": USER_AGENT,
-          accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.8",
-        },
-      });
-
-      const location = res.headers.get("location");
-      if (REDIRECT_STATUSES.has(res.status) && location) {
-        await res.body?.cancel().catch(() => {});
-        if (hop >= maxRedirects) {
-          throw new Error(`Too many redirects (max ${maxRedirects})`);
-        }
-        let nextUrl: URL;
-        try {
-          nextUrl = new URL(location, currentUrl);
-        } catch {
-          throw new Error("Invalid redirect Location header");
-        }
-        if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
-          throw new SsrfBlockedError("Blocked redirect to unsupported protocol");
-        }
-        currentUrl = nextUrl;
-        continue;
-      }
-
-      const headers: Record<string, string> = {};
-      res.headers.forEach((v, k) => {
-        headers[k.toLowerCase()] = v;
-      });
-
-      let body = "";
-      if (method !== "HEAD" && maxBytes > 0) {
-        const reader = res.body?.getReader();
-        const chunks: Uint8Array[] = [];
-        let total = 0;
-        if (reader) {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value) {
-              total += value.byteLength;
-              chunks.push(value);
-              if (total >= maxBytes) {
-                await reader.cancel().catch(() => {});
-                break;
-              }
-            }
-          }
-        }
-        body = Buffer.concat(chunks).toString("utf8");
-      } else {
-        await res.body?.cancel().catch(() => {});
-      }
-
-      return {
-        url,
-        finalUrl: currentUrl.toString(),
-        status: res.status,
-        headers,
-        body,
-        contentType: headers["content-type"] || "",
-      };
+  const deadline = Date.now() + timeoutMs;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (currentUrl.protocol !== "http:" && currentUrl.protocol !== "https:") {
+      throw new SsrfBlockedError("Blocked redirect to unsupported protocol");
     }
 
-    throw new Error(`Too many redirects (max ${maxRedirects})`);
-  } finally {
-    clearTimeout(timer);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(`Request timed out after ${timeoutMs}ms`);
+    }
+
+    // Resolve DNS ONCE per hop, validate public IP, and pin that exact IP onto the socket
+    const pinned = await assertPublicHost(currentUrl.hostname, lookupFn);
+    opts.onPin?.({ url: currentUrl.toString(), hostname: currentUrl.hostname, pinned });
+
+    const res = await transport({
+      url: currentUrl,
+      pinned,
+      method,
+      timeoutMs: remainingMs,
+      maxBytes,
+    });
+
+    const location = res.headers["location"];
+    if (REDIRECT_STATUSES.has(res.status) && location) {
+      if (hop >= maxRedirects) {
+        throw new Error(`Too many redirects (max ${maxRedirects})`);
+      }
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, currentUrl);
+      } catch {
+        throw new Error("Invalid redirect Location header");
+      }
+      if (nextUrl.protocol !== "http:" && nextUrl.protocol !== "https:") {
+        throw new SsrfBlockedError("Blocked redirect to unsupported protocol");
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+
+    return {
+      url,
+      finalUrl: currentUrl.toString(),
+      status: res.status,
+      headers: res.headers,
+      body: res.body,
+      contentType: res.headers["content-type"] || "",
+    };
   }
+
+  throw new Error(`Too many redirects (max ${maxRedirects})`);
 }
 
 export type RobotsPolicy = {

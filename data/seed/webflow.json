@@ -58,8 +58,8 @@
   "stack": [
     { "layer": "Edge CDN & WAF", "choice": "Cloudflare with HTTP/3 and HSTS preload", "label": "observed", "reason": "Response headers on webflow.com show cf-ray, cf-cache-status: HIT, alt-svc: h3 and strict-transport-security: max-age=31536000; preload.", "evidence": ["F1"] },
     { "layer": "Origin & cache invalidation", "choice": "AWS Lambda (us-east-1) & surrogate-key CDN caching", "label": "observed", "reason": "Response headers on webflow.com expose x-wf-region: us-east-1, x-lambda-id, surrogate-control and surrogate-key headers.", "evidence": ["F2"] },
-    { "layer": "Visual IDE & CMS", "choice": "Browser-based HTML/CSS Designer & structured CMS", "label": "stated", "reason": "Webflow's product docs detail its visual CSS/HTML Designer and relational CMS collections compiling to hosted pages.", "evidence": ["F3", "F4"] },
-    { "layer": "Public API", "choice": "REST Data API v2, Webhooks & Designer API", "label": "stated", "reason": "Webflow's developer docs publish REST endpoints for sites, pages, assets and CMS collections plus Designer Extensions.", "evidence": ["F5"] },
+    { "layer": "Visual IDE & CMS", "choice": "Browser-based HTML/CSS Designer & structured CMS", "label": "inferred", "reason": "Webflow's product docs detail its visual CSS/HTML Designer and relational CMS collections compiling to hosted pages.", "evidence": ["F3", "F4"] },
+    { "layer": "Public API", "choice": "REST Data API v2, Webhooks & Designer API", "label": "inferred", "reason": "Webflow's developer docs publish REST endpoints for sites, pages, assets and CMS collections plus Designer Extensions.", "evidence": ["F5"] },
     { "layer": "Designer client & storage", "choice": "React/TypeScript editor client & distributed document/asset stores", "label": "inferred", "reason": "Complex browser-based AST state management and versioned site documents align with React/TypeScript plus S3-backed snapshots.", "evidence": [] }
   ],
   "alternatives": [
@@ -90,12 +90,12 @@
   "facts": [
     { "id": "F1", "claim": "Webflow serves traffic through Cloudflare with HTTP/3 and HSTS preload enabled.", "quote": "cf-ray: …-IAD … cf-cache-status: HIT … strict-transport-security: max-age=31536000; preload … alt-svc: h3=\":443\"; ma=86400", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Response headers on webflow.com reveal us-east-1 Lambda-backed origin routing and surrogate-key edge caching.", "quote": "x-wf-region: us-east-1 … x-lambda-id: … surrogate-control: max-age=432000 … surrogate-key: …", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Webflow's Designer provides a visual canvas that maps directly to HTML structure, CSS Flexbox/Grid layouts, responsive breakpoints and interactions.", "sourceId": "S2", "label": "stated", "topic": "feature" },
-    { "id": "F4", "claim": "Webflow CMS lets teams model structured collections, bind them to dynamic template pages and export collection data as CSV.", "sourceId": "S3", "label": "stated", "topic": "feature" },
-    { "id": "F5", "claim": "Webflow exposes a documented REST Data API v2 and webhooks for programmatically managing sites, pages, assets and CMS collections.", "sourceId": "S4", "label": "stated", "topic": "api" },
-    { "id": "F6", "claim": "Webflow Hosting pairs AWS-backed infrastructure with global CDN delivery, automated SSL and instant site publishing.", "sourceId": "S5", "label": "stated", "topic": "scale" },
-    { "id": "F7", "claim": "Webflow maintains SOC 2 Type II and ISO compliance alongside enterprise SAML SSO, custom SSL and workspace access controls.", "sourceId": "S6", "label": "stated", "topic": "security" },
-    { "id": "F8", "claim": "Webflow splits pricing into Site and Workspace plans, gating code export, higher CMS/bandwidth quotas and enterprise governance behind paid tiers.", "sourceId": "S7", "label": "stated", "topic": "pricing" }
+    { "id": "F3", "claim": "Webflow's Designer provides a visual canvas that maps directly to HTML structure, CSS Flexbox/Grid layouts, responsive breakpoints and interactions.", "sourceId": "S2", "label": "inferred", "topic": "feature" },
+    { "id": "F4", "claim": "Webflow CMS lets teams model structured collections, bind them to dynamic template pages and export collection data as CSV.", "sourceId": "S3", "label": "inferred", "topic": "feature" },
+    { "id": "F5", "claim": "Webflow exposes a documented REST Data API v2 and webhooks for programmatically managing sites, pages, assets and CMS collections.", "sourceId": "S4", "label": "inferred", "topic": "api" },
+    { "id": "F6", "claim": "Webflow Hosting pairs AWS-backed infrastructure with global CDN delivery, automated SSL and instant site publishing.", "sourceId": "S5", "label": "inferred", "topic": "scale" },
+    { "id": "F7", "claim": "Webflow maintains SOC 2 Type II and ISO compliance alongside enterprise SAML SSO, custom SSL and workspace access controls.", "sourceId": "S6", "label": "inferred", "topic": "security" },
+    { "id": "F8", "claim": "Webflow splits pricing into Site and Workspace plans, gating code export, higher CMS/bandwidth quotas and enterprise governance behind paid tiers.", "sourceId": "S7", "label": "inferred", "topic": "pricing" }
   ],
   "gaps": [
     "Internal AST serialization format and incremental build-graph invalidation engine are proprietary.",

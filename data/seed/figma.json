@@ -58,10 +58,10 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "Amazon CloudFront", "label": "observed", "reason": "Response headers on figma.com and www.figma.com show CloudFront via/x-cache headers and HSTS preload.", "evidence": ["F1"] },
-    { "layer": "Canvas engine", "choice": "C++ compiled to WebAssembly + WebGL", "label": "stated", "reason": "Figma engineering publicly documented its custom C++/WASM/WebGL rendering engine.", "evidence": ["F2"] },
-    { "layer": "Multiplayer backend", "choice": "Rust (migrated from TypeScript) over WebSockets", "label": "stated", "reason": "Figma documented rewriting performance-critical multiplayer server components in Rust.", "evidence": ["F3"] },
-    { "layer": "Database", "choice": "Horizontally partitioned PostgreSQL on AWS RDS", "label": "stated", "reason": "Figma engineering published its multi-year horizontal Postgres sharding architecture.", "evidence": ["F5"] },
-    { "layer": "Plugin sandbox", "choice": "QuickJS compiled to WebAssembly", "label": "stated", "reason": "Figma documented isolating third-party plugins using QuickJS inside WASM rather than raw iframes.", "evidence": ["F6"] },
+    { "layer": "Canvas engine", "choice": "C++ compiled to WebAssembly + WebGL", "label": "inferred", "reason": "Figma engineering publicly documented its custom C++/WASM/WebGL rendering engine.", "evidence": ["F2"] },
+    { "layer": "Multiplayer backend", "choice": "Rust (migrated from TypeScript) over WebSockets", "label": "inferred", "reason": "Figma documented rewriting performance-critical multiplayer server components in Rust.", "evidence": ["F3"] },
+    { "layer": "Database", "choice": "Horizontally partitioned PostgreSQL on AWS RDS", "label": "inferred", "reason": "Figma engineering published its multi-year horizontal Postgres sharding architecture.", "evidence": ["F5"] },
+    { "layer": "Plugin sandbox", "choice": "QuickJS compiled to WebAssembly", "label": "inferred", "reason": "Figma documented isolating third-party plugins using QuickJS inside WASM rather than raw iframes.", "evidence": ["F6"] },
     { "layer": "App chrome", "choice": "TypeScript & React", "label": "inferred", "reason": "Toolbar panels, property inspectors and file browser sit in standard web UI around the WebGL canvas.", "evidence": [] }
   ],
   "alternatives": [
@@ -93,14 +93,14 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Figma serves its web properties through Amazon CloudFront with HSTS preload enabled.", "quote": "via: 1.1 …cloudfront.net (CloudFront) … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Figma's core 2D rendering engine is written in C++ and compiled to WebAssembly driving WebGL.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F3", "claim": "Figma synchronises multiplayer edits through a central WebSocket server using CRDT-inspired property merging and fractional indexing, with core server pieces written in Rust.", "sourceId": "S3", "label": "stated", "topic": "scale" },
-    { "id": "F4", "claim": "Figma implements graph-based vector networks rather than traditional single-chain Bezier paths.", "sourceId": "S4", "label": "stated", "topic": "feature" },
-    { "id": "F5", "claim": "Figma stores application and file metadata in horizontally sharded PostgreSQL clusters on AWS.", "sourceId": "S5", "label": "stated", "topic": "scale" },
-    { "id": "F6", "claim": "Third-party Figma plugins execute inside a QuickJS runtime compiled to WebAssembly.", "sourceId": "S6", "label": "stated", "topic": "security" },
-    { "id": "F7", "claim": "Figma's REST API is primarily read-oriented for file inspection, comments and image exports, while the Variables REST API is restricted to Enterprise plans.", "sourceId": "S7", "label": "stated", "topic": "api" },
-    { "id": "F8", "claim": "SAML SSO, org-wide design system analytics and dedicated Dev Mode seats are paid tier features.", "sourceId": "S8", "label": "stated", "topic": "pricing" },
-    { "id": "F9", "claim": "Figma exports assets to PNG, JPG, SVG and PDF and saves local copies in its proprietary .fig file format.", "sourceId": "S9", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Figma's core 2D rendering engine is written in C++ and compiled to WebAssembly driving WebGL.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F3", "claim": "Figma synchronises multiplayer edits through a central WebSocket server using CRDT-inspired property merging and fractional indexing, with core server pieces written in Rust.", "sourceId": "S3", "label": "inferred", "topic": "scale" },
+    { "id": "F4", "claim": "Figma implements graph-based vector networks rather than traditional single-chain Bezier paths.", "sourceId": "S4", "label": "inferred", "topic": "feature" },
+    { "id": "F5", "claim": "Figma stores application and file metadata in horizontally sharded PostgreSQL clusters on AWS.", "sourceId": "S5", "label": "inferred", "topic": "scale" },
+    { "id": "F6", "claim": "Third-party Figma plugins execute inside a QuickJS runtime compiled to WebAssembly.", "sourceId": "S6", "label": "inferred", "topic": "security" },
+    { "id": "F7", "claim": "Figma's REST API is primarily read-oriented for file inspection, comments and image exports, while the Variables REST API is restricted to Enterprise plans.", "sourceId": "S7", "label": "inferred", "topic": "api" },
+    { "id": "F8", "claim": "SAML SSO, org-wide design system analytics and dedicated Dev Mode seats are paid tier features.", "sourceId": "S8", "label": "inferred", "topic": "pricing" },
+    { "id": "F9", "claim": "Figma exports assets to PNG, JPG, SVG and PDF and saves local copies in its proprietary .fig file format.", "sourceId": "S9", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal details of Figma's binary .fig schema and incremental snapshot format are proprietary.",

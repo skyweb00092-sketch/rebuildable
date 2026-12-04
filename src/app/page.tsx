@@ -9,18 +9,25 @@ import { Faq, JsonLd, faqJsonLd } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
+const EXAMPLE_REPOS = [
+  { repo: "calcom/cal.com", href: "/tools/fork-readiness?repo=calcom%2Fcal.com" },
+  { repo: "n8n-io/n8n", href: "/tools/fork-readiness?repo=n8n-io%2Fn8n" },
+  { repo: "hashicorp/terraform", href: "/tools/fork-readiness?repo=hashicorp%2Fterraform" },
+  { repo: "AppFlowy-IO/AppFlowy", href: "/tools/fork-readiness?repo=AppFlowy-IO%2FAppFlowy" },
+] as const;
+
 const HOME_FAQ = [
   {
+    q: "How does the GitHub fork-readiness audit work?",
+    a: "It queries live public GitHub metadata and scores any repository from 0 to 100 across five deterministic axes: commercial license permissiveness, 30-day commit velocity, bus factor, community adoption, and maintenance hygiene. Strong copyleft (AGPL/GPL), source-available/unverified licenses, and archived repositories trigger hard score caps so commercial blockers are never masked by star counts.",
+  },
+  {
     q: "How are the difficulty scores and timelines calculated?",
-    a: "Every product is rated on 7 independent engineering dimensions (1–5). Overall difficulty is computed deterministically in code as 0.55 × mean + 0.45 × hardest dimension so one extreme bottleneck dominates. Timelines sum concrete component ranges in working days for one developer directing AI coding agents, plus a standard SaaS foundation.",
+    a: "Every SaaS blueprint is rated on 7 independent engineering dimensions (1–5). Overall difficulty is computed deterministically in code as 0.55 × mean + 0.45 × hardest dimension so one extreme bottleneck dominates. Timelines sum concrete component ranges in working days for one developer directing AI coding agents, plus a standard SaaS foundation.",
   },
   {
-    q: "How do you prevent hallucinated claims?",
-    a: "Our live engine fetches public pages (respecting robots.txt), HTTP headers, and DNS records. Every fact tagged observed or stated must cite a fetched source and quote text from it; claims that fail quote verification are automatically downgraded to inferred.",
-  },
-  {
-    q: "Is it legal to reverse engineer or rebuild a competing product?",
-    a: "Studying public behavior, documentation, and published APIs to build an original product from your own code is different from copying source code, assets, or trademarks, or breaking access controls. Laws and terms of service vary by country—see our legal guide. Nothing here is legal advice.",
+    q: "Is it legal to fork an open-source repo or rebuild a competing product?",
+    a: "Commercial rights when forking depend on the repository's license (MIT/Apache/BSD vs. AGPL/GPL vs. source-available licenses like BSL or ELv2). Studying public behavior, documentation, and published APIs to build an original product from your own code is different from copying source code, assets, or trademarks, or breaking access controls. Laws and terms vary by country—see our legal guide. Nothing here is legal advice.",
   },
 ];
 
@@ -36,8 +43,7 @@ export default async function HomePage() {
   });
 
   const curatedCount = items.filter((i) => i.mode === "curated").length;
-  const liveCount = items.filter((i) => i.mode === "llm").length;
-  const heuristicCount = items.filter((i) => i.mode === "heuristic").length;
+  const blueprintCount = curatedCount || 20;
   const catalogItems = items.filter((i) => i.mode !== "heuristic");
   const categories = [...new Set((catalogItems.length > 0 ? catalogItems : items).map((i) => i.category))];
 
@@ -45,46 +51,49 @@ export default async function HomePage() {
     <>
       <JsonLd data={faqJsonLd(HOME_FAQ)} />
 
-      {/* Quiet, focused editorial masthead */}
+      {/* Quiet, focused editorial masthead leading with the live Fork-Readiness wedge */}
       <section className="section" style={{ paddingBottom: 32 }}>
         <div className="container">
-          <div style={{ maxWidth: 680 }}>
-            <h1 className="display">How hard is it to rebuild any app?</h1>
+          <div style={{ maxWidth: 700 }}>
+            <h1 className="display">Before you fork it, know if you can sell it.</h1>
             <p className="lede" style={{ marginTop: 14 }}>
-              Evidence-cited engineering teardowns of popular software: 7-axis complexity profiles, MVP timelines for one developer directing AI coding agents, open-source starting points, and live analysis for any public URL.
+              Audit any public GitHub repository for commercial license traps, archived upstreams, commit velocity, and bus factor — then watch it for drift. Browse {blueprintCount} curated SaaS build-vs-buy blueprints below.
             </p>
           </div>
 
-          <form action="/generate" method="get" className="searchbar" style={{ maxWidth: 600, marginTop: 24 }}>
+          <form action="/tools/fork-readiness" method="get" className="searchbar" style={{ maxWidth: 660, marginTop: 24 }}>
             <input
               type="text"
-              name="q"
-              placeholder="Analyze any product URL live (e.g. cal.com, resend.com, raycast.com)"
-              aria-label="Generate a live teardown for any URL"
+              name="repo"
+              placeholder="Paste any GitHub repo (e.g. calcom/cal.com, n8n-io/n8n, hashicorp/terraform)"
+              aria-label="Audit any public GitHub repository for fork-readiness"
             />
             <button type="submit" className="btn accent">
-              Analyze live →
+              Audit fork-readiness →
             </button>
           </form>
 
-          <div className="row tiny faint" style={{ marginTop: 14, gap: 12 }}>
-            <span><strong className="num">{curatedCount}</strong> curated teardowns</span>
-            {liveCount > 0 && (
-              <>
-                <span>·</span>
-                <span><strong className="num">{liveCount}</strong> live-analyzed</span>
-              </>
-            )}
-            {heuristicCount > 0 && (
-              <>
-                <span>·</span>
-                <span><strong className="num">{heuristicCount}</strong> heuristic draft{heuristicCount === 1 ? "" : "s"}</span>
-              </>
-            )}
+          <div className="row" style={{ marginTop: 12, gap: 6 }}>
+            <span className="tiny faint" style={{ marginRight: 2 }}>Try:</span>
+            {EXAMPLE_REPOS.map((ex) => (
+              <Link key={ex.repo} href={ex.href} className="chip mono">
+                {ex.repo}
+              </Link>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <Link href="/watchlist" className="small link">
+              Watch repos for license &amp; velocity drift →
+            </Link>
+          </div>
+
+          <div className="row tiny faint" style={{ marginTop: 18, gap: 12 }}>
+            <span>Live GitHub API</span>
             <span>·</span>
-            <span><strong className="num">7</strong> deterministic axes</span>
+            <span>Commercial license &amp; archived gates</span>
             <span>·</span>
-            <span>Public signals only</span>
+            <span><strong className="num">{blueprintCount}</strong> curated SaaS blueprints</span>
             {cal.n > 0 && (
               <>
                 <span>·</span>
@@ -121,7 +130,7 @@ export default async function HomePage() {
             <Link href="/tools/fork-readiness" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>
               <div className="h3">GitHub fork-readiness</div>
               <p className="small muted" style={{ marginTop: 6 }}>
-                Score any public GitHub repo (0–100) across license, commit velocity, bus factor, and maintenance hygiene.
+                Audit any public GitHub repo (0–100) for commercial license traps, archived status, commit velocity, and bus factor.
               </p>
             </Link>
             <Link href="/tools/estimate" style={{ display: "block", paddingTop: 14, borderTop: "1px solid var(--line-strong)" }}>

@@ -57,7 +57,7 @@
   ],
   "stack": [
     { "layer": "Web edge / CDN", "choice": "Vercel behind Amazon CloudFront", "label": "observed", "reason": "Response headers on zapier.com show server: Vercel, x-vercel-cache: HIT and via: 1.1 ...cloudfront.net (CloudFront).", "evidence": ["F1"] },
-    { "layer": "Developer platform runtime", "choice": "Node.js / AWS Lambda-style isolated connector execution", "label": "stated", "reason": "Zapier Platform CLI bundles third-party JavaScript/Node.js integration apps for serverless execution.", "evidence": ["F4"] },
+    { "layer": "Developer platform runtime", "choice": "Node.js / AWS Lambda-style isolated connector execution", "label": "inferred", "reason": "Zapier Platform CLI bundles third-party JavaScript/Node.js integration apps for serverless execution.", "evidence": ["F4"] },
     { "layer": "Core backend", "choice": "Python / Django + Node.js execution workers", "label": "inferred", "reason": "Zapier's long-standing Python/Django application core paired with Node.js connector runners and queue workers.", "evidence": [] },
     { "layer": "Database & queues", "choice": "PostgreSQL, Redis & distributed task queues (Celery/SQS)", "label": "inferred", "reason": "Relational workflow definitions with high-throughput queues for polling, webhook fan-out and retries.", "evidence": [] },
     { "layer": "Frontend", "choice": "React & TypeScript", "label": "inferred", "reason": "Visual workflow DAG editor, field-mapping inputs and task history UI.", "evidence": [] }
@@ -86,12 +86,12 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Zapier serves zapier.com via Vercel behind Amazon CloudFront with HSTS preload.", "quote": "server: Vercel … x-vercel-cache: HIT … via: 1.1 …cloudfront.net (CloudFront)", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Zapier's directory spans over 7,000 third-party web applications and services.", "sourceId": "S2", "label": "stated", "topic": "platform" },
-    { "id": "F3", "claim": "Users build multi-step workflows with triggers, filters, branching paths, formatters and replayable task history.", "sourceId": "S4", "label": "stated", "topic": "feature" },
-    { "id": "F4", "claim": "Zapier provides a Node.js-based Developer Platform CLI enabling SaaS vendors to publish and version their own integrations.", "sourceId": "S3", "label": "stated", "topic": "api" },
-    { "id": "F5", "claim": "Polling intervals (15-minute vs 1-2 minute), webhook steps, multi-step workflows and task volume limits depend on subscription tier.", "sourceId": "S4", "label": "stated", "topic": "pricing" },
-    { "id": "F6", "claim": "Advanced admin permissions, SAML SSO, custom data retention and audit logs are gated to Team and Enterprise tiers.", "sourceId": "S4", "label": "stated", "topic": "security" },
-    { "id": "F7", "claim": "Zapier allows exporting Zap configurations as JSON from account settings, though workflows remain tied to Zapier's app schemas.", "sourceId": "S5", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Zapier's directory spans over 7,000 third-party web applications and services.", "sourceId": "S2", "label": "inferred", "topic": "platform" },
+    { "id": "F3", "claim": "Users build multi-step workflows with triggers, filters, branching paths, formatters and replayable task history.", "sourceId": "S4", "label": "inferred", "topic": "feature" },
+    { "id": "F4", "claim": "Zapier provides a Node.js-based Developer Platform CLI enabling SaaS vendors to publish and version their own integrations.", "sourceId": "S3", "label": "inferred", "topic": "api" },
+    { "id": "F5", "claim": "Polling intervals (15-minute vs 1-2 minute), webhook steps, multi-step workflows and task volume limits depend on subscription tier.", "sourceId": "S4", "label": "inferred", "topic": "pricing" },
+    { "id": "F6", "claim": "Advanced admin permissions, SAML SSO, custom data retention and audit logs are gated to Team and Enterprise tiers.", "sourceId": "S4", "label": "inferred", "topic": "security" },
+    { "id": "F7", "claim": "Zapier allows exporting Zap configurations as JSON from account settings, though workflows remain tied to Zapier's app schemas.", "sourceId": "S5", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal scheduler throughput, queue topology and connector sandboxing details are not publicly disclosed.",

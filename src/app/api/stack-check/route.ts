@@ -3,10 +3,11 @@ import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/repo";
 import { normalizeTargetUrl } from "@/lib/fetcher";
 import { checkStack } from "@/lib/stack-detector";
+import { getRateLimitKeys } from "@/lib/client-ip";
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!(await rateLimit(`stack:${ip}`, 30, 3600))) {
+  const { clientKey, globalKey } = getRateLimitKeys(req, "stack");
+  if (!(await rateLimit(clientKey, 30, 3600)) || !(await rateLimit(globalKey, 120, 3600))) {
     return NextResponse.json({ error: "Rate limit reached (30 checks/hour)." }, { status: 429 });
   }
   const body = await req.json().catch(() => null);

@@ -57,9 +57,9 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "Cloudflare", "label": "observed", "reason": "Response headers on discord.com show server: cloudflare, cf-ray and HSTS preload.", "evidence": ["F1"] },
-    { "layer": "Message storage", "choice": "ScyllaDB fronted by Rust data services", "label": "stated", "reason": "Discord engineering publicly documented migrating trillions of messages from Cassandra to ScyllaDB with Rust request-coalescing services.", "evidence": ["F2"] },
-    { "layer": "Realtime gateway & state", "choice": "Elixir / BEAM with Rust NIFs", "label": "stated", "reason": "Discord engineering documented scaling Elixir guilds and presence with Rust NIFs (e.g. SortedSet and Read States).", "evidence": ["F3"] },
-    { "layer": "Voice & video", "choice": "Custom WebRTC SFUs, C++ media engine & DAVE E2EE (MLS)", "label": "stated", "reason": "Discord published the open DAVE end-to-end encryption protocol for its WebRTC voice and video calls.", "evidence": ["F4"] },
+    { "layer": "Message storage", "choice": "ScyllaDB fronted by Rust data services", "label": "inferred", "reason": "Discord engineering publicly documented migrating trillions of messages from Cassandra to ScyllaDB with Rust request-coalescing services.", "evidence": ["F2"] },
+    { "layer": "Realtime gateway & state", "choice": "Elixir / BEAM with Rust NIFs", "label": "inferred", "reason": "Discord engineering documented scaling Elixir guilds and presence with Rust NIFs (e.g. SortedSet and Read States).", "evidence": ["F3"] },
+    { "layer": "Voice & video", "choice": "Custom WebRTC SFUs, C++ media engine & DAVE E2EE (MLS)", "label": "inferred", "reason": "Discord published the open DAVE end-to-end encryption protocol for its WebRTC voice and video calls.", "evidence": ["F4"] },
     { "layer": "Client apps", "choice": "Electron / React (desktop & web) + React Native (mobile)", "label": "inferred", "reason": "Shared TypeScript/React UI across web and Electron desktop with native C++/Rust audio modules.", "evidence": [] }
   ],
   "alternatives": [
@@ -89,11 +89,11 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Discord fronts discord.com with Cloudflare and HSTS preload enabled.", "quote": "server: cloudflare … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Discord stores trillions of messages in ScyllaDB fronted by Rust data services that coalesce concurrent hot-partition reads.", "sourceId": "S2", "label": "stated", "topic": "scale" },
-    { "id": "F3", "claim": "Discord runs stateful guild and presence clusters in Elixir accelerated with Rust NIFs.", "sourceId": "S3", "label": "stated", "topic": "stack" },
-    { "id": "F4", "claim": "Discord operates low-latency WebRTC audio/video infrastructure and introduced the DAVE end-to-end encryption protocol based on MLS.", "sourceId": "S4", "label": "stated", "topic": "security" },
-    { "id": "F5", "claim": "Discord exposes a Bot Gateway and REST API where reading message text requires privileged Message Content intents.", "sourceId": "S5", "label": "stated", "topic": "api" },
-    { "id": "F6", "claim": "Users can request a personal copy of their own account data, but Discord offers no native bulk export for an entire server's history.", "sourceId": "S6", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Discord stores trillions of messages in ScyllaDB fronted by Rust data services that coalesce concurrent hot-partition reads.", "sourceId": "S2", "label": "inferred", "topic": "scale" },
+    { "id": "F3", "claim": "Discord runs stateful guild and presence clusters in Elixir accelerated with Rust NIFs.", "sourceId": "S3", "label": "inferred", "topic": "stack" },
+    { "id": "F4", "claim": "Discord operates low-latency WebRTC audio/video infrastructure and introduced the DAVE end-to-end encryption protocol based on MLS.", "sourceId": "S4", "label": "inferred", "topic": "security" },
+    { "id": "F5", "claim": "Discord exposes a Bot Gateway and REST API where reading message text requires privileged Message Content intents.", "sourceId": "S5", "label": "inferred", "topic": "api" },
+    { "id": "F6", "claim": "Users can request a personal copy of their own account data, but Discord offers no native bulk export for an entire server's history.", "sourceId": "S6", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Current global voice SFU POP count and exact egress cost figures are not publicly disclosed.",

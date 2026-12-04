@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { TeardownSummary } from "@/lib/schema";
-import type { RepoDiffItem, RepoSnapshotRow, WatchedRepoSummary } from "@/lib/repo";
+import type { RepoAlertRow, RepoDiffItem, RepoSnapshotRow, WatchedRepoSummary } from "@/lib/repo";
 import { fmtDate } from "@/lib/site";
 
 const SAMPLE_REPOS = [
@@ -28,11 +28,13 @@ function severityColor(sev: RepoDiffItem["severity"]): string {
 
 export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
   const [repos, setRepos] = useState<WatchedRepoSummary[]>([]);
+  const [alerts, setAlerts] = useState<RepoAlertRow[]>([]);
   const [slugs, setSlugs] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyRepo, setBusyRepo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedFeed, setCopiedFeed] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -40,6 +42,7 @@ export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
       const r = await fetch("/api/watchlist");
       const d = await r.json();
       setRepos(d.repos || []);
+      setAlerts(d.alerts || []);
       setSlugs(d.slugs || []);
     } finally {
       setLoading(false);
@@ -67,6 +70,7 @@ export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
         return;
       }
       setRepos(d.repos || []);
+      setAlerts(d.alerts || []);
       if (action === "add") setInput("");
     } catch {
       setError("Network error while checking repository.");
@@ -85,9 +89,24 @@ export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
         body: JSON.stringify({ repo: repoName, action: "remove" }),
       });
       const d = await r.json();
-      if (r.ok) setRepos(d.repos || []);
+      if (r.ok) {
+        setRepos(d.repos || []);
+        setAlerts(d.alerts || []);
+      }
     } finally {
       setBusyRepo(null);
+    }
+  };
+
+  const copyFeedUrl = async (repo?: string) => {
+    const path = repo ? `/api/watchlist/feed.xml?repo=${encodeURIComponent(repo)}` : "/api/watchlist/feed.xml";
+    const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopiedFeed(true);
+      setTimeout(() => setCopiedFeed(false), 2000);
+    } catch {
+      // Ignore clipboard failures in headless browsers
     }
   };
 
@@ -111,18 +130,19 @@ export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
           e.preventDefault();
           addOrRefresh(input, "add");
         }}
-        className="search-row"
-        style={{ maxWidth: 680 }}
+        className="row"
+        style={{ gap: 8, maxWidth: 680, flexWrap: "nowrap" }}
       >
         <input
           type="text"
           className="input"
+          style={{ flex: 1, minWidth: 0 }}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Add GitHub repo to watch (e.g. calcom/cal.com or https://github.com/n8n-io/n8n)"
           aria-label="GitHub repository to watch"
         />
-        <button type="submit" className="btn primary" disabled={Boolean(busyRepo) || !input.trim()}>
+        <button type="submit" className="btn primary" style={{ flexShrink: 0 }} disabled={Boolean(busyRepo) || !input.trim()}>
           {busyRepo && busyRepo === input.trim() ? "Checking…" : "Watch repo"}
         </button>
       </form>
@@ -245,6 +265,57 @@ export function WatchlistClient({ all }: { all: TeardownSummary[] }) {
                 })}
               </tbody>
             </table>
+          </div>
+
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: 18 }}>
+            <div className="row between" style={{ marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+              <div>
+                <h2 className="h2">Drift digest &amp; alerts</h2>
+                <p className="tiny muted" style={{ marginTop: 2 }}>
+                  Subscribe in Slack (<span className="mono">/feed subscribe</span>), Feedly, or any RSS reader to get notified when license, commercial gate, velocity, or maintainer share changes.
+                </p>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn ghost sm" onClick={() => copyFeedUrl()}>
+                  {copiedFeed ? "Copied RSS URL" : "Copy RSS URL"}
+                </button>
+                <a href="/api/watchlist/feed.xml" className="btn ghost sm" target="_blank" rel="noreferrer">
+                  RSS feed →
+                </a>
+              </div>
+            </div>
+            {alerts.length === 0 ? (
+              <p className="small muted">
+                No drift alerts emitted yet for your watched repositories. Weekly checks and manual refreshes emit a digest entry whenever a watched repo changes license, commercial gate, velocity, bus factor, or release tag.
+              </p>
+            ) : (
+              <div className="stack" style={{ "--gap": "8px" } as React.CSSProperties}>
+                {alerts.map((a) => (
+                  <div
+                    key={a.id}
+                    className="small"
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid var(--border)",
+                      borderLeft: `3px solid ${severityColor(a.severity)}`,
+                      borderRadius: "var(--radius)",
+                      background: "var(--surface)",
+                    }}
+                  >
+                    <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <span>
+                        <Link href={`/tools/fork-readiness?repo=${encodeURIComponent(a.repo)}`} className="link" style={{ fontWeight: 500 }}>
+                          {a.repo}
+                        </Link>
+                        <span style={{ marginLeft: 8, color: severityColor(a.severity), fontWeight: 500 }}>{a.change}</span>
+                      </span>
+                      <span className="tiny mono muted">{fmtDate(a.createdAt)}</span>
+                    </div>
+                    <div className="tiny muted" style={{ marginTop: 4 }}>{a.impact}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

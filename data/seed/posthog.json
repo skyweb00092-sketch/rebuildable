@@ -57,10 +57,10 @@
   ],
   "stack": [
     { "layer": "Marketing / docs edge", "choice": "Vercel", "label": "observed", "reason": "Response headers on posthog.com return server: Vercel, x-vercel-cache: HIT and 2-year HSTS.", "evidence": ["F1"] },
-    { "layer": "Analytics database", "choice": "ClickHouse + Apache Kafka", "label": "stated", "reason": "PostHog's open-source architecture streams ingested events through Kafka into ClickHouse for OLAP queries.", "evidence": ["F2", "F3"] },
-    { "layer": "Core backend & ingestion", "choice": "Python (Django), Rust (capture/flags) & Node.js (plugin/CDP server)", "label": "stated", "reason": "PostHog's public repository combines Django for the main API/HogQL with Rust capture services and Node.js ingestion workers.", "evidence": ["F2", "F3"] },
-    { "layer": "Metadata database", "choice": "PostgreSQL & Redis", "label": "stated", "reason": "Projects, dashboards, feature flag definitions and caches live in PostgreSQL and Redis.", "evidence": ["F2"] },
-    { "layer": "Frontend", "choice": "React, TypeScript & Kea state management", "label": "stated", "reason": "The open-source PostHog web app is built in TypeScript/React with rrweb for session replay.", "evidence": ["F2"] }
+    { "layer": "Analytics database", "choice": "ClickHouse + Apache Kafka", "label": "inferred", "reason": "PostHog's open-source architecture streams ingested events through Kafka into ClickHouse for OLAP queries.", "evidence": ["F2", "F3"] },
+    { "layer": "Core backend & ingestion", "choice": "Python (Django), Rust (capture/flags) & Node.js (plugin/CDP server)", "label": "inferred", "reason": "PostHog's public repository combines Django for the main API/HogQL with Rust capture services and Node.js ingestion workers.", "evidence": ["F2", "F3"] },
+    { "layer": "Metadata database", "choice": "PostgreSQL & Redis", "label": "inferred", "reason": "Projects, dashboards, feature flag definitions and caches live in PostgreSQL and Redis.", "evidence": ["F2"] },
+    { "layer": "Frontend", "choice": "React, TypeScript & Kea state management", "label": "inferred", "reason": "The open-source PostHog web app is built in TypeScript/React with rrweb for session replay.", "evidence": ["F2"] }
   ],
   "alternatives": [
     { "name": "PostHog (Self-Hosted)", "url": "https://github.com/PostHog/posthog", "license": "MIT (with EE modules for advanced enterprise features)", "covers": "Full open-source PostHog stack—analytics, session replay, feature flags, A/B experiments and HogQL—deployable via Docker.", "missing": "Managed multi-node ClickHouse scaling, automatic cloud upgrades and some EE enterprise governance features.", "selfHostable": true },
@@ -90,12 +90,12 @@
   ],
   "facts": [
     { "id": "F1", "claim": "PostHog serves posthog.com on Vercel with cache hits and two-year HSTS.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=63072000", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "PostHog's core repository is MIT-licensed and combines analytics, session replay, feature flags, experiments and surveys on Django, React, PostgreSQL and ClickHouse.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F3", "claim": "PostHog ingests events through Rust/Node capture services and Kafka into distributed ClickHouse clusters.", "sourceId": "S3", "label": "stated", "topic": "scale" },
-    { "id": "F4", "claim": "PostHog exposes a tenant-isolated SQL dialect (HogQL) alongside low-latency feature-flag and A/B experimentation tooling.", "sourceId": "S4", "label": "stated", "topic": "feature" },
-    { "id": "F5", "claim": "PostHog provides documented REST, Capture, Feature Flag and HogQL Query APIs across all plans.", "sourceId": "S5", "label": "stated", "topic": "api" },
-    { "id": "F6", "claim": "PostHog supports scheduled Batch Exports in open formats (Parquet, JSONLines, CSV) to S3, BigQuery, Snowflake, Redshift and PostgreSQL.", "sourceId": "S6", "label": "stated", "topic": "export" },
-    { "id": "F7", "claim": "PostHog Cloud uses usage-based pricing with generous monthly free allowances, EU/US data residency and optional HIPAA/SOC 2 enterprise tiers.", "sourceId": "S7", "label": "stated", "topic": "pricing" }
+    { "id": "F2", "claim": "PostHog's core repository is MIT-licensed and combines analytics, session replay, feature flags, experiments and surveys on Django, React, PostgreSQL and ClickHouse.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F3", "claim": "PostHog ingests events through Rust/Node capture services and Kafka into distributed ClickHouse clusters.", "sourceId": "S3", "label": "inferred", "topic": "scale" },
+    { "id": "F4", "claim": "PostHog exposes a tenant-isolated SQL dialect (HogQL) alongside low-latency feature-flag and A/B experimentation tooling.", "sourceId": "S4", "label": "inferred", "topic": "feature" },
+    { "id": "F5", "claim": "PostHog provides documented REST, Capture, Feature Flag and HogQL Query APIs across all plans.", "sourceId": "S5", "label": "inferred", "topic": "api" },
+    { "id": "F6", "claim": "PostHog supports scheduled Batch Exports in open formats (Parquet, JSONLines, CSV) to S3, BigQuery, Snowflake, Redshift and PostgreSQL.", "sourceId": "S6", "label": "inferred", "topic": "export" },
+    { "id": "F7", "claim": "PostHog Cloud uses usage-based pricing with generous monthly free allowances, EU/US data residency and optional HIPAA/SOC 2 enterprise tiers.", "sourceId": "S7", "label": "inferred", "topic": "pricing" }
   ],
   "gaps": [
     "Exact production ClickHouse node count and raw petabyte ingestion volume fluctuate and were not snapshotted.",

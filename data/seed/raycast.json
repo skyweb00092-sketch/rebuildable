@@ -58,8 +58,8 @@
   "stack": [
     { "layer": "Web hosting / CDN", "choice": "Vercel Edge Network", "label": "observed", "reason": "Response headers on raycast.com redirect to www.raycast.com with server: Vercel and HSTS preload.", "evidence": ["F1"] },
     { "layer": "Web framework", "choice": "Next.js", "label": "observed", "reason": "Response headers on www.raycast.com expose x-powered-by: Next.js.", "evidence": ["F2"] },
-    { "layer": "Extension platform", "choice": "TypeScript, React & Node.js (@raycast/api)", "label": "stated", "reason": "Raycast's developer documentation and public raycast/extensions monorepo specify React and TypeScript extensions compiled against @raycast/api.", "evidence": ["F3", "F4"] },
-    { "layer": "Sync & AI services", "choice": "End-to-end encrypted Cloud Sync & multi-model AI gateway", "label": "stated", "reason": "Raycast's manual documents client-side encrypted Cloud Sync and built-in multi-model AI commands.", "evidence": ["F5", "F6"] },
+    { "layer": "Extension platform", "choice": "TypeScript, React & Node.js (@raycast/api)", "label": "inferred", "reason": "Raycast's developer documentation and public raycast/extensions monorepo specify React and TypeScript extensions compiled against @raycast/api.", "evidence": ["F3", "F4"] },
+    { "layer": "Sync & AI services", "choice": "End-to-end encrypted Cloud Sync & multi-model AI gateway", "label": "inferred", "reason": "Raycast's manual documents client-side encrypted Cloud Sync and built-in multi-model AI commands.", "evidence": ["F5", "F6"] },
     { "layer": "Desktop clients", "choice": "Native Swift / AppKit on macOS and native Windows client", "label": "inferred", "reason": "Native macOS performance characteristics, AppKit UI fidelity and separate Windows client rollout point to native OS shells rather than Electron.", "evidence": [] }
   ],
   "alternatives": [
@@ -91,13 +91,13 @@
   "facts": [
     { "id": "F1", "claim": "Raycast redirects raycast.com to www.raycast.com on Vercel with HSTS preload enabled.", "quote": "server: Vercel … strict-transport-security: max-age=63072000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
     { "id": "F2", "claim": "Raycast's marketing website exposes Next.js in its HTTP response headers.", "quote": "x-powered-by: Next.js", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F3", "claim": "Raycast extensions are built with React, TypeScript and Node.js via the official @raycast/api developer SDK.", "sourceId": "S2", "label": "stated", "topic": "api" },
-    { "id": "F4", "claim": "Raycast hosts its community extension store in the MIT-licensed raycast/extensions GitHub monorepo.", "sourceId": "S3", "label": "stated", "topic": "platform" },
-    { "id": "F5", "claim": "Raycast Cloud Sync uses end-to-end encryption to synchronize preferences, snippets and quicklinks across devices.", "sourceId": "S4", "label": "stated", "topic": "security" },
-    { "id": "F6", "claim": "Raycast AI provides built-in Quick AI, AI Chat and custom AI commands powered by multiple third-party LLM providers.", "sourceId": "S5", "label": "stated", "topic": "feature" },
-    { "id": "F7", "claim": "Raycast offers native desktop launcher support on macOS and has expanded to a dedicated Windows client.", "sourceId": "S6", "label": "stated", "topic": "platform" },
-    { "id": "F8", "claim": "Raycast offers a free core plan while Pro and Teams plans unlock Cloud Sync, unlimited clipboard history, AI models and shared team features.", "sourceId": "S7", "label": "stated", "topic": "pricing" },
-    { "id": "F9", "claim": "Raycast supports local export and import of settings, snippets and quicklinks using password-protected .rayconfig files.", "sourceId": "S8", "label": "stated", "topic": "export" }
+    { "id": "F3", "claim": "Raycast extensions are built with React, TypeScript and Node.js via the official @raycast/api developer SDK.", "sourceId": "S2", "label": "inferred", "topic": "api" },
+    { "id": "F4", "claim": "Raycast hosts its community extension store in the MIT-licensed raycast/extensions GitHub monorepo.", "sourceId": "S3", "label": "inferred", "topic": "platform" },
+    { "id": "F5", "claim": "Raycast Cloud Sync uses end-to-end encryption to synchronize preferences, snippets and quicklinks across devices.", "sourceId": "S4", "label": "inferred", "topic": "security" },
+    { "id": "F6", "claim": "Raycast AI provides built-in Quick AI, AI Chat and custom AI commands powered by multiple third-party LLM providers.", "sourceId": "S5", "label": "inferred", "topic": "feature" },
+    { "id": "F7", "claim": "Raycast offers native desktop launcher support on macOS and has expanded to a dedicated Windows client.", "sourceId": "S6", "label": "inferred", "topic": "platform" },
+    { "id": "F8", "claim": "Raycast offers a free core plan while Pro and Teams plans unlock Cloud Sync, unlimited clipboard history, AI models and shared team features.", "sourceId": "S7", "label": "inferred", "topic": "pricing" },
+    { "id": "F9", "claim": "Raycast supports local export and import of settings, snippets and quicklinks using password-protected .rayconfig files.", "sourceId": "S8", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal IPC protocol between the native Swift/Windows UI host and the Node.js extension worker is closed-source.",

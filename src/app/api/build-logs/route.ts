@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { addBuildLog, calibration, listBuildLogs, rateLimit } from "@/lib/repo";
+import { getRateLimitKeys } from "@/lib/client-ip";
 
 const PostSchema = z.object({
   slug: z.string().min(1).max(60),
@@ -20,8 +21,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!(await rateLimit(`log:${ip}`, 10, 3600))) {
+  const { clientKey, globalKey } = getRateLimitKeys(req, "log");
+  if (!(await rateLimit(clientKey, 10, 3600)) || !(await rateLimit(globalKey, 60, 3600))) {
     return NextResponse.json({ error: "Rate limit reached. Try again later." }, { status: 429 });
   }
   const body = await req.json().catch(() => null);

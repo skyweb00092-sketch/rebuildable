@@ -9,6 +9,7 @@ export type ForkVerdict =
   | "Strong fork candidate"
   | "Viable with caveats"
   | "High fork risk"
+  | "High fork risk (archived upstream)"
   | "Restricted for commercial SaaS (copyleft)"
   | "Blocked for commercial SaaS (source-available / unverified license)"
   | "Verify license before commercial fork";
@@ -28,6 +29,12 @@ export type CommercialGate = {
   verdictCap: ForkVerdict | null;
   headline: string;
   reason: string;
+};
+
+export type ArchivedGate = {
+  archived: boolean;
+  scoreCap: number | null;
+  reason: string | null;
 };
 
 export type RepoAxisKey = "license" | "velocity" | "busFactor" | "adoption" | "hygiene";
@@ -62,6 +69,7 @@ export type RepoReadinessReport = {
   verdict: ForkVerdict;
   rationale: string;
   commercialGate: CommercialGate;
+  archivedGate: ArchivedGate;
   axes: RepoReadinessAxis[];
   languages: RepoLanguageShare[];
   metrics: {
@@ -228,6 +236,64 @@ type GhRelease = {
 };
 
 const FETCH_TIMEOUT_MS = 8000;
+export const REPO_CACHE_TTL_MS = 6 * 3600_000;
+const ARCHIVED_SCORE_CAP = 44;
+const UNAUTH_GITHUB_BUDGET_KEY = "github_unauth_budget";
+const UNAUTH_GITHUB_BUDGET_WINDOW_SEC = 3600;
+const DEFAULT_UNAUTH_GITHUB_BUDGET = 25;
+
+function hasGitHubToken(): boolean {
+  return Boolean(process.env.GITHUB_TOKEN?.trim());
+}
+
+function unauthGitHubBudgetLimit(): number {
+  const configured = Number(process.env.GITHUB_UNAUTH_HOURLY_BUDGET);
+  if (Number.isFinite(configured) && configured >= 1) {
+    return Math.floor(configured);
+  }
+  return DEFAULT_UNAUTH_GITHUB_BUDGET;
+}
+
+/**
+ * Atomic global GitHub API call budget when GITHUB_TOKEN is not configured.
+ * Prevents rotating client IPs or concurrent callers from exhausting GitHub's
+ * shared 60 req/hr unauthenticated IP quota.
+ */
+async function enforceUnauthGitHubBudget(): Promise<void> {
+  if (hasGitHubToken()) return;
+  const limit = unauthGitHubBudgetLimit();
+  const { db } = await import("./db");
+  const c = await db();
+  const now = Math.floor(Date.now() / 1000);
+  const res = await c.execute({
+    sql: `INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)
+          ON CONFLICT(key) DO UPDATE SET
+            count = CASE WHEN ? - rate_limits.window_start > ? THEN 1 ELSE rate_limits.count + 1 END,
+            window_start = CASE WHEN ? - rate_limits.window_start > ? THEN ? ELSE rate_limits.window_start END
+          RETURNING count, window_start`,
+    args: [
+      UNAUTH_GITHUB_BUDGET_KEY,
+      now,
+      now,
+      UNAUTH_GITHUB_BUDGET_WINDOW_SEC,
+      now,
+      UNAUTH_GITHUB_BUDGET_WINDOW_SEC,
+      now,
+    ],
+  });
+  const count = Number(res.rows[0]?.count ?? 1);
+  if (count > limit) {
+    const windowStart = Number(res.rows[0]?.window_start ?? now);
+    const retryMins = Math.max(
+      1,
+      Math.ceil((windowStart + UNAUTH_GITHUB_BUDGET_WINDOW_SEC - now) / 60),
+    );
+    throw new RepoAnalyzerError(
+      `Unauthenticated GitHub API budget reached (${limit} live calls/hour). Resets in ~${retryMins} min (or configure GITHUB_TOKEN for 5,000 req/hr).`,
+      429,
+    );
+  }
+}
 
 function githubHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
@@ -255,6 +321,8 @@ async function fetchGitHubJson<T>(
   url: string,
   options: { required: boolean; fallback: T; owner: string; repo: string },
 ): Promise<T> {
+  await enforceUnauthGitHubBudget();
+
   let res: Response;
   try {
     res = await fetch(url, {
@@ -915,7 +983,7 @@ function buildVerdictAndRationale(
   score: number,
   rawScore: number,
   axes: RepoReadinessAxis[],
-  archived: boolean,
+  archivedGate: ArchivedGate,
   commercialGate: CommercialGate,
 ): { verdict: ForkVerdict; rationale: string } {
   const sorted = [...axes].sort((a, b) => b.score - a.score);
@@ -923,7 +991,7 @@ function buildVerdictAndRationale(
   const weakest = sorted[sorted.length - 1];
 
   const caveats: string[] = [];
-  if (archived) caveats.push("the repository is archived");
+  if (archivedGate.archived) caveats.push("the repository is archived");
   if (commercialGate.category === "weak_copyleft") {
     caveats.push("modifications to LGPL-licensed files must remain open-source");
   }
@@ -932,8 +1000,25 @@ function buildVerdictAndRationale(
     caveats.push("commit history is heavily concentrated in one maintainer");
   }
   const velAxis = axes.find((a) => a.key === "velocity");
-  if (velAxis && velAxis.score <= 8 && !archived) {
+  if (velAxis && velAxis.score <= 8 && !archivedGate.archived) {
     caveats.push("upstream commit velocity has slowed");
+  }
+
+  // Hard archived upstream gate: takes priority over "Strong fork candidate" / "Viable with caveats"
+  if (archivedGate.archived) {
+    const capNote =
+      rawScore > score
+        ? commercialGate.restricted
+          ? ` (capped from ${rawScore}/100 by the archived upstream and commercial license gates)`
+          : ` (capped from ${rawScore}/100 by the archived upstream gate)`
+        : "";
+    const licenseClause = commercialGate.restricted
+      ? ` Commercial license gate also applies (${commercialGate.headline}): ${commercialGate.reason}`
+      : "";
+    return {
+      verdict: "High fork risk (archived upstream)",
+      rationale: `${fullName} scores ${score}/100${capNote}. Repository is archived read-only on GitHub — no upstream security patches or PR reviews will ever land, so any fork immediately becomes permanent solo maintenance.${licenseClause}`,
+    };
   }
 
   // Hard commercial license gate: never emit "Strong fork candidate" when restricted
@@ -1013,19 +1098,36 @@ export function scoreRepoSignals(input: RepoSignalsInput): RepoReadinessReport {
   const adoptionAxis = scoreAdoption(repoData.stargazers_count ?? 0, repoData.forks_count ?? 0);
   const hygiene = scoreHygiene(repoData, releases);
 
+  const archived = Boolean(repoData.archived);
+  const archivedGate: ArchivedGate = archived
+    ? {
+        archived: true,
+        scoreCap: ARCHIVED_SCORE_CAP,
+        reason:
+          "Repository is archived read-only on GitHub; no upstream security patches or PR reviews will ever land.",
+      }
+    : {
+        archived: false,
+        scoreCap: null,
+        reason: null,
+      };
+
   const axes: RepoReadinessAxis[] = [lic.axis, vel.axis, bus.axis, adoptionAxis, hygiene.axis];
   const rawScore = axes.reduce((sum, a) => sum + a.score, 0);
-  const score =
-    lic.commercialGate.scoreCap !== null
-      ? Math.min(rawScore, lic.commercialGate.scoreCap)
-      : rawScore;
+  let score = rawScore;
+  if (lic.commercialGate.scoreCap !== null) {
+    score = Math.min(score, lic.commercialGate.scoreCap);
+  }
+  if (archivedGate.scoreCap !== null) {
+    score = Math.min(score, archivedGate.scoreCap);
+  }
 
   const { verdict, rationale } = buildVerdictAndRationale(
     fullName,
     score,
     rawScore,
     axes,
-    Boolean(repoData.archived),
+    archivedGate,
     lic.commercialGate,
   );
 
@@ -1044,6 +1146,7 @@ export function scoreRepoSignals(input: RepoSignalsInput): RepoReadinessReport {
     verdict,
     rationale,
     commercialGate: lic.commercialGate,
+    archivedGate,
     axes,
     languages: computeLanguages(languagesObj),
     metrics: {
@@ -1052,7 +1155,7 @@ export function scoreRepoSignals(input: RepoSignalsInput): RepoReadinessReport {
       openIssues: repoData.open_issues_count ?? 0,
       watchers: repoData.subscribers_count ?? repoData.watchers_count ?? 0,
       defaultBranch: repoData.default_branch || "main",
-      archived: Boolean(repoData.archived),
+      archived,
       licenseSpdx: lic.spdx,
       licenseName: lic.name,
       pushedAt: repoData.pushed_at ?? null,
@@ -1070,18 +1173,70 @@ export function scoreRepoSignals(input: RepoSignalsInput): RepoReadinessReport {
   };
 }
 
-/* ---------------- Main analyzer ---------------- */
+/* ---------------- Shared 6-hour DB cache & analyzer ---------------- */
 
-export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessReport> {
-  const parsed = parseGitHubRepo(input);
-  if (!parsed) {
-    throw new RepoAnalyzerError(
-      'Enter a valid GitHub repository such as "calcom/cal.com" or "https://github.com/calcom/cal.com".',
-      400,
-    );
+export type AnalyzeRepoOptions = {
+  force?: boolean;
+  skipCache?: boolean;
+};
+
+const inFlightAnalyses = new Map<string, Promise<RepoReadinessReport>>();
+
+function repoCacheKey(fullName: string): string {
+  return `gh:${fullName.trim().toLowerCase()}`;
+}
+
+function isFreshSchemaReport(candidate: unknown): candidate is RepoReadinessReport {
+  if (!candidate || typeof candidate !== "object") return false;
+  const r = candidate as Partial<RepoReadinessReport>;
+  return (
+    typeof r.fullName === "string" &&
+    typeof r.score === "number" &&
+    typeof r.verdict === "string" &&
+    Boolean(r.commercialGate) &&
+    Boolean(r.archivedGate) &&
+    Boolean(r.metrics)
+  );
+}
+
+async function readRepoCache(requestedKey: string): Promise<RepoReadinessReport | null> {
+  const { db } = await import("./db");
+  const c = await db();
+  const cached = await c.execute({
+    sql: "SELECT data, checked_at FROM stack_checks WHERE host = ?",
+    args: [requestedKey],
+  });
+  if (!cached.rows.length) return null;
+  const ageMs = Date.now() - Date.parse(String(cached.rows[0].checked_at));
+  if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= REPO_CACHE_TTL_MS) {
+    return null;
   }
+  try {
+    const parsed = JSON.parse(String(cached.rows[0].data)) as unknown;
+    return isFreshSchemaReport(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
-  const { owner, repo } = parsed;
+async function writeRepoCache(requestedKey: string, report: RepoReadinessReport): Promise<void> {
+  const { db } = await import("./db");
+  const c = await db();
+  const canonicalKey = repoCacheKey(report.fullName);
+  const payload = JSON.stringify(report);
+  await c.execute({
+    sql: "INSERT OR REPLACE INTO stack_checks (host, data, checked_at) VALUES (?,?,?)",
+    args: [canonicalKey, payload, report.analyzedAt],
+  });
+  if (requestedKey !== canonicalKey) {
+    await c.execute({
+      sql: "INSERT OR REPLACE INTO stack_checks (host, data, checked_at) VALUES (?,?,?)",
+      args: [requestedKey, payload, report.analyzedAt],
+    });
+  }
+}
+
+async function fetchAndScoreGitHubRepo(owner: string, repo: string): Promise<RepoReadinessReport> {
   const requestedRepo = `${owner}/${repo}`;
   const initialBase = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
@@ -1100,7 +1255,11 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
   const canonBase = `https://api.github.com/repos/${encodeURIComponent(targetOwner)}/${encodeURIComponent(targetRepo)}`;
 
   const nowMs = Date.now();
-  const since30dIso = new Date(nowMs - 30 * 86_400_000).toISOString();
+  const since30dMs = nowMs - 30 * 86_400_000;
+  const since30dIso = new Date(since30dMs).toISOString();
+  const pushedMs = repoData.pushed_at ? Date.parse(repoData.pushed_at) : NaN;
+  const skipCommitsFetch =
+    Boolean(repoData.archived) && Number.isFinite(pushedMs) && pushedMs < since30dMs;
 
   const [languagesRaw, contributorsRaw, commitsRaw, releasesRaw] = await Promise.all([
     fetchGitHubJson<Record<string, number>>(`${canonBase}/languages`, {
@@ -1115,15 +1274,17 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
       owner: targetOwner,
       repo: targetRepo,
     }),
-    fetchGitHubJson<GhCommit[]>(
-      `${canonBase}/commits?since=${encodeURIComponent(since30dIso)}&per_page=100`,
-      {
-        required: false,
-        fallback: [],
-        owner: targetOwner,
-        repo: targetRepo,
-      },
-    ),
+    skipCommitsFetch
+      ? Promise.resolve<GhCommit[]>([])
+      : fetchGitHubJson<GhCommit[]>(
+          `${canonBase}/commits?since=${encodeURIComponent(since30dIso)}&per_page=100`,
+          {
+            required: false,
+            fallback: [],
+            owner: targetOwner,
+            repo: targetRepo,
+          },
+        ),
     fetchGitHubJson<GhRelease[]>(`${canonBase}/releases?per_page=5`, {
       required: false,
       fallback: [],
@@ -1144,4 +1305,70 @@ export async function analyzeGitHubRepo(input: string): Promise<RepoReadinessRep
     releases: releasesRaw,
     nowMs,
   });
+}
+
+/**
+ * Analyzes a GitHub repo using the shared 6-hour SQLite cache (keyed by both
+ * `gh:<canonical-lower>` and `gh:<requested-lower>`) and enforces the global
+ * unauthenticated GitHub API budget when GITHUB_TOKEN is not configured.
+ */
+export async function analyzeGitHubRepoCached(
+  input: string,
+  options: AnalyzeRepoOptions = {},
+): Promise<{ report: RepoReadinessReport; cached: boolean }> {
+  const parsed = parseGitHubRepo(input);
+  if (!parsed) {
+    throw new RepoAnalyzerError(
+      'Enter a valid GitHub repository such as "calcom/cal.com" or "https://github.com/calcom/cal.com".',
+      400,
+    );
+  }
+
+  const { owner, repo } = parsed;
+  const requestedKey = repoCacheKey(`${owner}/${repo}`);
+  const useCache = !options.force && !options.skipCache;
+
+  if (useCache) {
+    const cachedReport = await readRepoCache(requestedKey);
+    if (cachedReport) {
+      return { report: cachedReport, cached: true };
+    }
+  }
+
+  if (useCache) {
+    const existing = inFlightAnalyses.get(requestedKey);
+    if (existing) {
+      const report = await existing;
+      return { report, cached: true };
+    }
+  }
+
+  const task = (async () => {
+    const report = await fetchAndScoreGitHubRepo(owner, repo);
+    if (!options.skipCache) {
+      await writeRepoCache(requestedKey, report);
+    }
+    return report;
+  })();
+
+  if (useCache) {
+    inFlightAnalyses.set(requestedKey, task);
+  }
+
+  try {
+    const report = await task;
+    return { report, cached: false };
+  } finally {
+    if (inFlightAnalyses.get(requestedKey) === task) {
+      inFlightAnalyses.delete(requestedKey);
+    }
+  }
+}
+
+export async function analyzeGitHubRepo(
+  input: string,
+  options: AnalyzeRepoOptions = {},
+): Promise<RepoReadinessReport> {
+  const { report } = await analyzeGitHubRepoCached(input, options);
+  return report;
 }

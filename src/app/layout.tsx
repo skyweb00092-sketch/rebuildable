@@ -49,12 +49,13 @@ function Header() {
           <div className="nav-dd">
             <button type="button" className="navlink" aria-haspopup="true">Tools ▾</button>
             <div className="nav-dd-menu" role="menu">
+              <Link href="/tools/fork-readiness" role="menuitem"><strong>GitHub fork-readiness</strong><span>License, velocity &amp; bus factor (0–100)</span></Link>
               <Link href="/tools/estimate" role="menuitem"><strong>Estimate calculator</strong><span>Team size, scope &amp; budget</span></Link>
-              <Link href="/tools/fork-readiness" role="menuitem"><strong>GitHub fork-readiness</strong><span>Score any OSS repo (0–100)</span></Link>
               <Link href="/tools/stack-checker" role="menuitem"><strong>Stack checker</strong><span>Headers, scripts, DNS &amp; security</span></Link>
               <Link href="/lock-in" role="menuitem"><strong>Lock-in &amp; portability</strong><span>Export &amp; API signals</span></Link>
               <Link href="/alternatives" role="menuitem"><strong>Open-source alternatives</strong><span>Self-hostable prior art</span></Link>
               <Link href="/badge" role="menuitem"><strong>Difficulty badges</strong><span>Embeddable SVG for READMEs</span></Link>
+              <Link href="/generate" role="menuitem"><strong>Teardown generator</strong><span>Analyze any public URL</span></Link>
             </div>
           </div>
           <Link href="/evals">Evals</Link>
@@ -62,7 +63,7 @@ function Header() {
         </nav>
         <div className="header-cta">
           <Link href="/watchlist" className="btn ghost sm header-watchlist">Watchlist</Link>
-          <Link href="/generate" className="btn accent sm">New teardown →</Link>
+          <Link href="/tools/fork-readiness" className="btn accent sm">Audit repo →</Link>
           <MobileNav />
         </div>
       </div>
@@ -78,7 +79,7 @@ function Footer() {
           <div>
             <Link href="/" className="brand"><BrandMark /> rebuildable</Link>
             <p className="small muted" style={{ marginTop: 12, maxWidth: "34ch" }}>
-              Engineering estimates built from public signals, with every claim tied to a source. Not verified internals, not legal advice.
+              Live GitHub fork-readiness audits and curated SaaS build-vs-buy blueprints. Built from public signals; not verified internals or legal advice.
             </p>
           </div>
           <div>
@@ -91,13 +92,14 @@ function Footer() {
           </div>
           <div>
             <h4>Tools</h4>
-            <Link href="/generate">Generate a teardown</Link>
-            <Link href="/tools/estimate">Estimate calculator</Link>
             <Link href="/tools/fork-readiness">GitHub fork-readiness</Link>
+            <Link href="/watchlist">Repo watchlist</Link>
+            <Link href="/tools/estimate">Estimate calculator</Link>
             <Link href="/tools/stack-checker">Stack checker</Link>
             <Link href="/lock-in">Lock-in &amp; portability</Link>
             <Link href="/alternatives">Open-source alternatives</Link>
             <Link href="/badge">Badges</Link>
+            <Link href="/generate">Generate a teardown</Link>
           </div>
           <div>
             <h4>Engineering</h4>
@@ -118,7 +120,7 @@ function Footer() {
         <hr className="rule" style={{ margin: "32px 0 16px" }} />
         <div className="row between tiny faint">
           <span>© {new Date().getUTCFullYear()} {SITE.name}. Estimates from public sources.</span>
-          <span className="mono">Deterministic rubric · Verified citations · Open MCP</span>
+          <span className="mono">Deterministic rubric · Public GitHub signals · Open MCP</span>
         </div>
       </div>
     </footer>

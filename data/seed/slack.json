@@ -57,9 +57,9 @@
   ],
   "stack": [
     { "layer": "Web edge / proxy", "choice": "Apache behind custom Slack edge ingress (tinyspeck.com)", "label": "observed", "reason": "Response headers on slack.com show server: Apache and via: 1.1 slack-prod.tinyspeck.com with HSTS preload.", "evidence": ["F1"] },
-    { "layer": "Database", "choice": "MySQL sharded with Vitess", "label": "stated", "reason": "Slack engineering publicly documented migrating its sharded MySQL fleet to Vitess.", "evidence": ["F2"] },
-    { "layer": "Realtime gateway", "choice": "Custom Go / Java edge & channel servers (Flannel)", "label": "stated", "reason": "Slack engineering has documented its Flannel edge cache and real-time message delivery architecture.", "evidence": ["F3"] },
-    { "layer": "Backend services", "choice": "Hack (HHVM) + Go / Java microservices", "label": "stated", "reason": "Slack famously runs core web application logic on Hack/HHVM alongside Go and Java services.", "evidence": ["F8"] },
+    { "layer": "Database", "choice": "MySQL sharded with Vitess", "label": "inferred", "reason": "Slack engineering publicly documented migrating its sharded MySQL fleet to Vitess.", "evidence": ["F2"] },
+    { "layer": "Realtime gateway", "choice": "Custom Go / Java edge & channel servers (Flannel)", "label": "inferred", "reason": "Slack engineering has documented its Flannel edge cache and real-time message delivery architecture.", "evidence": ["F3"] },
+    { "layer": "Backend services", "choice": "Hack (HHVM) + Go / Java microservices", "label": "inferred", "reason": "Slack famously runs core web application logic on Hack/HHVM alongside Go and Java services.", "evidence": ["F8"] },
     { "layer": "Desktop client", "choice": "Electron + TypeScript / React", "label": "inferred", "reason": "Cross-platform desktop wrapper around the web application with multi-workspace state.", "evidence": [] },
     { "layer": "Search", "choice": "Apache Solr / custom search cluster", "label": "inferred", "reason": "Low-latency permissioned search across billions of workplace messages and files.", "evidence": [] }
   ],
@@ -90,13 +90,13 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Slack serves its web frontend through Apache and custom Tinyspeck-named edge ingress proxies with HSTS preload.", "quote": "server: Apache … via: 1.1 slack-prod.tinyspeck.com", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Slack horizontally shards its core MySQL datastores using Vitess.", "sourceId": "S2", "label": "stated", "topic": "scale" },
-    { "id": "F3", "claim": "Slack operates an application-level edge caching layer (Flannel) and WebSocket gateway to accelerate workspace bootstrapping and message fan-out.", "sourceId": "S3", "label": "stated", "topic": "scale" },
-    { "id": "F4", "claim": "Slack combines channel messaging, threads, presence, search and audio/video huddles in one workspace.", "sourceId": "S6", "label": "stated", "topic": "feature" },
-    { "id": "F5", "claim": "Slack offers a comprehensive Web API, Events API, Socket Mode and Block Kit UI framework for integrations.", "sourceId": "S4", "label": "stated", "topic": "api" },
-    { "id": "F6", "claim": "Standard exports include public channels in JSON, while exporting private channels and direct messages requires Business+ approval or Enterprise Grid Discovery.", "sourceId": "S5", "label": "stated", "topic": "export" },
-    { "id": "F7", "claim": "Slack's Free plan limits searchable message and file history to 90 days; SAML SSO and advanced compliance require paid tiers.", "sourceId": "S6", "label": "stated", "topic": "pricing" },
-    { "id": "F8", "claim": "Slack's core web backend historically runs on Hack/HHVM alongside compiled services in Go and Java.", "sourceId": "S7", "label": "stated", "topic": "stack" }
+    { "id": "F2", "claim": "Slack horizontally shards its core MySQL datastores using Vitess.", "sourceId": "S2", "label": "inferred", "topic": "scale" },
+    { "id": "F3", "claim": "Slack operates an application-level edge caching layer (Flannel) and WebSocket gateway to accelerate workspace bootstrapping and message fan-out.", "sourceId": "S3", "label": "inferred", "topic": "scale" },
+    { "id": "F4", "claim": "Slack combines channel messaging, threads, presence, search and audio/video huddles in one workspace.", "sourceId": "S6", "label": "inferred", "topic": "feature" },
+    { "id": "F5", "claim": "Slack offers a comprehensive Web API, Events API, Socket Mode and Block Kit UI framework for integrations.", "sourceId": "S4", "label": "inferred", "topic": "api" },
+    { "id": "F6", "claim": "Standard exports include public channels in JSON, while exporting private channels and direct messages requires Business+ approval or Enterprise Grid Discovery.", "sourceId": "S5", "label": "inferred", "topic": "export" },
+    { "id": "F7", "claim": "Slack's Free plan limits searchable message and file history to 90 days; SAML SSO and advanced compliance require paid tiers.", "sourceId": "S6", "label": "inferred", "topic": "pricing" },
+    { "id": "F8", "claim": "Slack's core web backend historically runs on Hack/HHVM alongside compiled services in Go and Java.", "sourceId": "S7", "label": "inferred", "topic": "stack" }
   ],
   "gaps": [
     "Exact current WebRTC media infrastructure behind Slack Huddles (acquired/Chime-backed) is not fully detailed publicly.",

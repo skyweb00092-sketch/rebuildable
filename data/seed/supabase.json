@@ -57,10 +57,10 @@
   ],
   "stack": [
     { "layer": "Marketing / docs edge", "choice": "Vercel", "label": "observed", "reason": "Response headers on supabase.com show server: Vercel, x-vercel-cache: HIT and HSTS preload.", "evidence": ["F1"] },
-    { "layer": "Core database & API", "choice": "PostgreSQL + PostgREST (Haskell)", "label": "stated", "reason": "Supabase's open-source repo composes vanilla PostgreSQL with PostgREST for instant REST APIs.", "evidence": ["F2"] },
-    { "layer": "Realtime & Pooler", "choice": "Elixir / Phoenix (Realtime & Supavisor)", "label": "stated", "reason": "Supabase builds both its Realtime WebSocket server and Supavisor connection pooler in Elixir.", "evidence": ["F3", "F4"] },
-    { "layer": "Auth & Edge Functions", "choice": "Go (GoTrue) & Deno (Edge Runtime)", "label": "stated", "reason": "Supabase Auth is built on GoTrue in Go, and Edge Functions run on Supabase's open-source Deno runtime.", "evidence": ["F2", "F5"] },
-    { "layer": "Studio dashboard", "choice": "Next.js & TypeScript", "label": "stated", "reason": "Supabase Studio is open-source in the main monorepo as a Next.js web application.", "evidence": ["F2"] }
+    { "layer": "Core database & API", "choice": "PostgreSQL + PostgREST (Haskell)", "label": "inferred", "reason": "Supabase's open-source repo composes vanilla PostgreSQL with PostgREST for instant REST APIs.", "evidence": ["F2"] },
+    { "layer": "Realtime & Pooler", "choice": "Elixir / Phoenix (Realtime & Supavisor)", "label": "inferred", "reason": "Supabase builds both its Realtime WebSocket server and Supavisor connection pooler in Elixir.", "evidence": ["F3", "F4"] },
+    { "layer": "Auth & Edge Functions", "choice": "Go (GoTrue) & Deno (Edge Runtime)", "label": "inferred", "reason": "Supabase Auth is built on GoTrue in Go, and Edge Functions run on Supabase's open-source Deno runtime.", "evidence": ["F2", "F5"] },
+    { "layer": "Studio dashboard", "choice": "Next.js & TypeScript", "label": "inferred", "reason": "Supabase Studio is open-source in the main monorepo as a Next.js web application.", "evidence": ["F2"] }
   ],
   "alternatives": [
     { "name": "Supabase (Self-Hosted)", "url": "https://github.com/supabase/supabase", "license": "Apache-2.0", "covers": "The exact same Postgres, PostgREST, GoTrue, Realtime, Storage and Studio stack run via Docker or Kubernetes.", "missing": "Managed multi-project cloud control plane, automatic PITR orchestration and hosted global edge functions.", "selfHostable": true },
@@ -90,13 +90,13 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Supabase hosts its main web site on Vercel with HSTS preload enabled.", "quote": "server: Vercel … x-vercel-cache: HIT … strict-transport-security: max-age=31536000; includeSubDomains; preload", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Supabase is an Apache-2.0 open-source platform built around PostgreSQL, PostgREST, GoTrue auth, Storage and a Next.js Studio.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F3", "claim": "Supabase Realtime is an Elixir/Phoenix server that streams Postgres changes, Broadcast and Presence over WebSockets.", "sourceId": "S3", "label": "stated", "topic": "stack" },
-    { "id": "F4", "claim": "Supabase developed Supavisor, a scalable cloud-native Elixir connection pooler for multi-tenant Postgres fleets.", "sourceId": "S4", "label": "stated", "topic": "scale" },
-    { "id": "F5", "claim": "Supabase Edge Functions execute TypeScript on an open-source Deno-based isolate runtime.", "sourceId": "S5", "label": "stated", "topic": "stack" },
-    { "id": "F6", "claim": "Supabase exposes a public Management REST API to provision and manage projects, domains and secrets programmatically.", "sourceId": "S6", "label": "stated", "topic": "api" },
-    { "id": "F7", "claim": "SOC 2 compliance is included on paid plans and HIPAA BAAs are available as an Enterprise add-on; core Postgres APIs are available on Free.", "sourceId": "S7", "label": "stated", "topic": "security" },
-    { "id": "F8", "claim": "Users can connect directly to Postgres and export full schemas and data using standard pg_dump tooling.", "sourceId": "S8", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Supabase is an Apache-2.0 open-source platform built around PostgreSQL, PostgREST, GoTrue auth, Storage and a Next.js Studio.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F3", "claim": "Supabase Realtime is an Elixir/Phoenix server that streams Postgres changes, Broadcast and Presence over WebSockets.", "sourceId": "S3", "label": "inferred", "topic": "stack" },
+    { "id": "F4", "claim": "Supabase developed Supavisor, a scalable cloud-native Elixir connection pooler for multi-tenant Postgres fleets.", "sourceId": "S4", "label": "inferred", "topic": "scale" },
+    { "id": "F5", "claim": "Supabase Edge Functions execute TypeScript on an open-source Deno-based isolate runtime.", "sourceId": "S5", "label": "inferred", "topic": "stack" },
+    { "id": "F6", "claim": "Supabase exposes a public Management REST API to provision and manage projects, domains and secrets programmatically.", "sourceId": "S6", "label": "inferred", "topic": "api" },
+    { "id": "F7", "claim": "SOC 2 compliance is included on paid plans and HIPAA BAAs are available as an Enterprise add-on; core Postgres APIs are available on Free.", "sourceId": "S7", "label": "inferred", "topic": "security" },
+    { "id": "F8", "claim": "Users can connect directly to Postgres and export full schemas and data using standard pg_dump tooling.", "sourceId": "S8", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Internal cloud control-plane orchestration code is proprietary and separate from the open-source self-hosted stack.",

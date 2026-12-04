@@ -381,7 +381,76 @@ export async function recordRepoSnapshot(report: RepoReadinessReport): Promise<R
       checkedAt,
     ],
   });
-  return mapSnapshotRow(ins.rows[0] as Record<string, unknown>);
+  const snap = mapSnapshotRow(ins.rows[0] as Record<string, unknown>);
+  for (const d of diffs) {
+    await c.execute({
+      sql: "INSERT INTO repo_alerts (repo, field, severity, change_text, impact_text, created_at) VALUES (?,?,?,?,?,?)",
+      args: [report.fullName, d.field, d.severity, d.change, d.impact, checkedAt],
+    });
+  }
+  return snap;
+}
+
+export type RepoAlertRow = {
+  id: number;
+  repo: string;
+  field: RepoDiffItem["field"];
+  severity: RepoDiffItem["severity"];
+  change: string;
+  impact: string;
+  createdAt: string;
+};
+
+export async function listRepoAlerts(opts?: { deviceId?: string; repo?: string; limit?: number }): Promise<RepoAlertRow[]> {
+  const c = await db();
+  const limit = Math.max(1, Math.min(100, opts?.limit ?? 30));
+  if (opts?.repo) {
+    const r = await c.execute({
+      sql: "SELECT * FROM repo_alerts WHERE LOWER(repo) = LOWER(?) ORDER BY created_at DESC, id DESC LIMIT ?",
+      args: [opts.repo, limit],
+    });
+    return r.rows.map((x) => ({
+      id: Number(x.id),
+      repo: String(x.repo),
+      field: String(x.field) as RepoDiffItem["field"],
+      severity: String(x.severity) as RepoDiffItem["severity"],
+      change: String(x.change_text),
+      impact: String(x.impact_text),
+      createdAt: String(x.created_at),
+    }));
+  }
+  if (opts?.deviceId) {
+    const r = await c.execute({
+      sql: `SELECT a.* FROM repo_alerts a
+            JOIN repo_watchlist w ON LOWER(w.repo) = LOWER(a.repo)
+            WHERE w.device_id = ?
+            ORDER BY a.created_at DESC, a.id DESC
+            LIMIT ?`,
+      args: [opts.deviceId, limit],
+    });
+    return r.rows.map((x) => ({
+      id: Number(x.id),
+      repo: String(x.repo),
+      field: String(x.field) as RepoDiffItem["field"],
+      severity: String(x.severity) as RepoDiffItem["severity"],
+      change: String(x.change_text),
+      impact: String(x.impact_text),
+      createdAt: String(x.created_at),
+    }));
+  }
+  const r = await c.execute({
+    sql: "SELECT * FROM repo_alerts ORDER BY created_at DESC, id DESC LIMIT ?",
+    args: [limit],
+  });
+  return r.rows.map((x) => ({
+    id: Number(x.id),
+    repo: String(x.repo),
+    field: String(x.field) as RepoDiffItem["field"],
+    severity: String(x.severity) as RepoDiffItem["severity"],
+    change: String(x.change_text),
+    impact: String(x.impact_text),
+    createdAt: String(x.created_at),
+  }));
 }
 
 export async function watchRepo(deviceId: string, canonicalRepo: string): Promise<void> {

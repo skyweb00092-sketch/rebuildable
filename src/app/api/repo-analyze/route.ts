@@ -1,12 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/repo";
-import { analyzeGitHubRepo, parseGitHubRepo, RepoAnalyzerError } from "@/lib/repo-analyzer";
+import { analyzeGitHubRepoCached, parseGitHubRepo, RepoAnalyzerError } from "@/lib/repo-analyzer";
 
-const CACHE_TTL_MS = 3600_000;
+function getTrustedClientIp(req: NextRequest): string {
+  if (process.env.VERCEL === "1") {
+    const vercelIp = req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) return vercelIp;
+    const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (xff) return xff;
+    const realIp = req.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+    return "shared";
+  }
+  if (process.env.TRUST_PROXY === "1") {
+    const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (xff) return xff;
+    const realIp = req.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+    return "shared";
+  }
+  // Never trust spoofable proxy headers in direct/local deployments
+  return "shared";
+}
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = getTrustedClientIp(req);
   if (!(await rateLimit(`repo:${ip}`, 30, 3600))) {
     return NextResponse.json({ error: "Rate limit reached (30 repo analyses/hour)." }, { status: 429 });
   }
@@ -25,30 +43,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const cacheKey = `gh:${parsed.owner.toLowerCase()}/${parsed.repo.toLowerCase()}`;
-  const c = await db();
   const force = Boolean(body?.force);
 
-  if (!force) {
-    const cached = await c.execute({
-      sql: "SELECT data, checked_at FROM stack_checks WHERE host = ?",
-      args: [cacheKey],
-    });
-    if (cached.rows.length) {
-      const ageMs = Date.now() - Date.parse(String(cached.rows[0].checked_at));
-      if (Number.isFinite(ageMs) && ageMs < CACHE_TTL_MS) {
-        return NextResponse.json({ ...JSON.parse(String(cached.rows[0].data)), cached: true });
-      }
-    }
-  }
-
   try {
-    const report = await analyzeGitHubRepo(`${parsed.owner}/${parsed.repo}`);
-    await c.execute({
-      sql: "INSERT OR REPLACE INTO stack_checks (host, data, checked_at) VALUES (?,?,?)",
-      args: [cacheKey, JSON.stringify(report), report.analyzedAt],
+    const { report, cached } = await analyzeGitHubRepoCached(`${parsed.owner}/${parsed.repo}`, {
+      force,
     });
-    return NextResponse.json({ ...report, cached: false });
+    return NextResponse.json({ ...report, cached });
   } catch (e) {
     if (e instanceof RepoAnalyzerError) {
       return NextResponse.json({ error: e.message }, { status: e.status });

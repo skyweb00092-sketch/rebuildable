@@ -25,6 +25,7 @@ const LANG_COLORS = [
 type ReportWithCache = RepoReadinessReport & { cached?: boolean };
 
 function scoreColorClass(report: RepoReadinessReport): string {
+  if (report.metrics.archived) return "d5";
   if (report.commercialGate?.restricted) {
     return report.commercialGate.category === "strong_copyleft" ? "d4" : "d5";
   }
@@ -90,11 +91,12 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
   const [watching, setWatching] = useState(false);
   const [watchBusy, setWatchBusy] = useState(false);
   const [watchNotice, setWatchNotice] = useState<{ text: string; isError?: boolean } | null>(null);
-  const autoRan = useRef(false);
+  const lastAutoRanRepo = useRef<string>("");
 
   const analyze = useCallback(async (target: string, force = false) => {
     const clean = target.trim();
     if (!clean) return;
+    lastAutoRanRepo.current = clean.toLowerCase();
     setRepoInput(clean);
     setLoading(true);
     setError(null);
@@ -123,10 +125,16 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
   }, []);
 
   useEffect(() => {
-    const trimmed = initialRepo.trim();
-    if (trimmed && !autoRan.current) {
-      autoRan.current = true;
-      void analyze(trimmed);
+    const fromProp = initialRepo.trim();
+    const fromUrl =
+      typeof window !== "undefined"
+        ? (new URLSearchParams(window.location.search).get("repo") ?? "").trim()
+        : "";
+    const target = fromProp || fromUrl;
+    if (target && lastAutoRanRepo.current !== target.toLowerCase()) {
+      lastAutoRanRepo.current = target.toLowerCase();
+      setRepoInput(target);
+      void analyze(target);
     }
   }, [initialRepo, analyze]);
 
@@ -189,6 +197,8 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
   };
 
   const verdictTone = report ? scoreColorClass(report) : "d3";
+  const isArchived = Boolean(report?.metrics?.archived);
+  const archivedCap = report?.archivedGate?.scoreCap ?? 44;
   const isGateRestricted = Boolean(report?.commercialGate?.restricted);
   const isScoreCapped =
     Boolean(report) &&
@@ -378,6 +388,28 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
             </div>
           </div>
 
+          {isArchived && (
+            <div
+              className="callout accent"
+              role="note"
+              style={{
+                border: "1px solid var(--line-strong)",
+                borderLeft: "3px solid var(--d5)",
+              }}
+            >
+              <div className="row between" style={{ marginBottom: 4 }}>
+                <strong style={{ fontWeight: 500 }}>
+                  Archived repository · read-only upstream · score capped at {archivedCap}/100
+                </strong>
+              </div>
+              <p className="small" style={{ color: "var(--ink-2)" }}>
+                {report.archivedGate?.reason ??
+                  "Repository is archived read-only on GitHub; no upstream security patches or PR reviews will ever land."}{" "}
+                Any fork immediately becomes permanent solo maintenance.
+              </p>
+            </div>
+          )}
+
           {isGateRestricted && report.commercialGate && (
             <div
               className="callout accent"
@@ -403,7 +435,7 @@ export function ForkReadinessClient({ initialRepo = "" }: { initialRepo?: string
             </div>
           )}
 
-          <div className={`callout ${!isGateRestricted && report.score < 55 ? "accent" : ""}`}>
+          <div className={`callout ${!isGateRestricted && !isArchived && report.score < 55 ? "accent" : ""}`}>
             <div className="row between" style={{ marginBottom: 4 }}>
               <strong style={{ fontWeight: 500 }}>{report.verdict}</strong>
               <span className="tiny mono faint">Analyzed {fmtDateShort(report.analyzedAt)}</span>

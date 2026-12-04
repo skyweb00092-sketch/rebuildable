@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listAllWatchedRepoNames, recordRepoSnapshot } from "@/lib/repo";
-import { analyzeGitHubRepo } from "@/lib/repo-analyzer";
+import { analyzeGitHubRepoCached } from "@/lib/repo-analyzer";
 import { recordCronRun } from "@/lib/telemetry";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const maxDuration = 60;
  * Scheduled weekly repo-watch cron endpoint (Vercel Cron or external scheduler).
  * Fails closed: ALWAYS returns 401 when CRON_SECRET is unset or does not match Bearer token.
  * Refreshes up to `limit` stalest watched GitHub repositories, records dated snapshots,
- * and stores diffs (license, velocity, bus factor, release changes).
+ * and stores diffs (license, velocity, bus factor, release changes) + digest alerts.
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   for (const repo of repos) {
     try {
-      const report = await analyzeGitHubRepo(repo);
+      const { report } = await analyzeGitHubRepoCached(repo, { force: true });
       const snap = await recordRepoSnapshot(report);
       checked.push({
         repo: snap.repo,

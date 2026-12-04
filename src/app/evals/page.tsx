@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Evaluation scorecard",
   description:
-    "Public automated evaluation scorecard for Rebuildable: schema compliance, source-linked vs verbatim quote coverage, unified grounding verifier stress tests, deterministic scoring stability, and published per-token pricing estimates.",
+    "Public automated evaluation scorecard for Rebuildable: schema compliance, observed & stated verbatim quote coverage vs. inferred facts, 18 unified grounding verifier stress tests, deterministic scoring stability, and published per-token pricing estimates.",
 };
 
 const ACTION_LABEL: Record<GroundingAction, string> = {
@@ -36,7 +36,7 @@ export default function EvalsPage() {
         <header style={{ marginBottom: 28 }}>
           <h1 className="h1">Evaluation scorecard</h1>
           <p className="lede" style={{ marginTop: 10 }}>
-            Automated verification of schema integrity, honest source-linked vs. verbatim quote coverage, unified grounding verifier defenses, and deterministic scoring across the Rebuildable catalog.
+            Automated verification of schema integrity, observed &amp; stated verbatim quote coverage versus inferred facts, unified grounding verifier defenses, and deterministic scoring across the Rebuildable catalog.
           </p>
           <div className="row tiny faint" style={{ marginTop: 12, gap: 12 }}>
             <span className="num">Snapshot {fmtDate(report.generatedAt)}</span>
@@ -51,7 +51,7 @@ export default function EvalsPage() {
           </div>
         </header>
 
-        {/* Hairline 5-column stat strip — separates source-linked vs verbatim quote coverage honestly */}
+        {/* Hairline 5-column stat strip — separates observed/stated quote coverage from inferred facts honestly */}
         <div
           className="stat-strip"
           style={{
@@ -70,23 +70,25 @@ export default function EvalsPage() {
           </div>
 
           <div className="stat-cell">
-            <div className="tiny faint">Source-linked facts</div>
+            <div className="tiny faint">Observed &amp; stated quoted</div>
             <div className="num" style={{ fontSize: "1.75rem", fontWeight: 500, marginTop: 4 }}>
-              {catalog.avgSourceLinkedPct}%
+              {catalog.nonInferredQuoteBackedPct}%
             </div>
             <div className="tiny faint" style={{ marginTop: 2 }}>
-              <span className="num">{catalog.sourceLinkedFacts}/{catalog.totalFacts}</span> linked ·{" "}
-              <span className="num">{catalog.totalDanglingRefs}</span> dangling
+              <span className="num">{catalog.quoteBackedFacts}/{catalog.nonInferredFacts}</span> quote-backed ·{" "}
+              <span className="num">{catalog.unquotedNonInferredFacts}</span> unquoted
             </div>
           </div>
 
           <div className="stat-cell">
-            <div className="tiny faint">Verbatim quote-backed</div>
+            <div className="tiny faint">Catalog facts</div>
             <div className="num" style={{ fontSize: "1.75rem", fontWeight: 500, marginTop: 4 }}>
-              {catalog.avgQuoteBackedPct}%
+              {catalog.totalFacts}
             </div>
             <div className="tiny faint" style={{ marginTop: 2 }}>
-              <span className="num">{catalog.quoteBackedFacts}/{catalog.totalFacts}</span> facts include quotes
+              <span className="num">{catalog.quoteBackedFacts}</span> quoted ·{" "}
+              <span className="num">{catalog.inferredFacts}</span> inferred ·{" "}
+              <span className="num">{catalog.totalDanglingRefs}</span> dangling
             </div>
           </div>
 
@@ -119,7 +121,7 @@ export default function EvalsPage() {
               <div>
                 <h2 className="h2">Unified grounding verifier stress tests</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Runs directly against <code>verifyGrounding()</code> in <code>src/lib/grounding.ts</code>: checks ≥55% meaningful token overlap + contiguous phrase match, short-quote &amp; unquoted <code>stated</code> rejections, numeric/price fidelity, negation &amp; restriction polarity guards, and dangling reference stripping.
+                  Runs directly against <code>verifyGrounding()</code> in <code>src/lib/grounding.ts</code>: checks single-span continuity (≥60% meaningful overlap in one clause or ≤240-char window to block scattered-word stitching), claim-to-quote entailment (plan/tier swaps, billing cadence swaps, numeric fidelity, negation &amp; restriction polarity, ≥30% claim-quote overlap), short-quote &amp; unquoted <code>stated</code> rejections, and dangling reference stripping.
                 </p>
               </div>
               <span className={`tag ${groundingStress.failed === 0 ? "observed" : "accent"}`}>
@@ -189,7 +191,13 @@ export default function EvalsPage() {
                   <span className="num">
                     {catalog.tierMonotonicCount}/{catalog.totalTeardowns}
                   </span>
-                  . Curated seeds link every non-inferred fact to a source URL, while verbatim quote coverage is tracked separately so quoteless facts are never counted as quote-verified.
+                  . Across <span className="num">{catalog.totalFacts}</span> catalog facts,{" "}
+                  <span className="num">
+                    {catalog.quoteBackedFacts}/{catalog.nonInferredFacts} ({catalog.nonInferredQuoteBackedPct}%)
+                  </span>{" "}
+                  of <code>observed</code> and <code>stated</code> facts carry verbatim quotes, while{" "}
+                  <span className="num">{catalog.inferredFacts}</span> unquoted architectural notes are explicitly labelled{" "}
+                  <code>inferred</code> (<span className="num">{catalog.unquotedNonInferredFacts}</span> unquoted non-inferred facts).
                 </p>
               </div>
               <div className="row" style={{ gap: 6 }}>
@@ -207,9 +215,9 @@ export default function EvalsPage() {
                   <tr>
                     <th>Product</th>
                     <th>Schema</th>
-                    <th>Source-linked</th>
-                    <th>Quote-backed</th>
-                    <th>Facts</th>
+                    <th>Observed &amp; stated quoted</th>
+                    <th>Inferred</th>
+                    <th>Total facts</th>
                     <th>Score</th>
                     <th>Core / MVP / Parity</th>
                     <th>Tier monotonic</th>
@@ -235,19 +243,17 @@ export default function EvalsPage() {
                         </span>
                       </td>
                       <td className="num">
-                        <strong>{r.sourceLinkedPct}%</strong>
+                        <strong>{r.nonInferredQuoteBackedPct}%</strong>
+                        <span className="tiny faint" style={{ display: "block" }}>
+                          {r.quoteBackedFacts}/{r.nonInferredFacts} quoted
+                        </span>
                         {r.danglingRefCount > 0 && (
                           <span className="tiny" style={{ color: "var(--accent)", display: "block" }}>
                             {r.danglingRefCount} dangling
                           </span>
                         )}
                       </td>
-                      <td className="num">
-                        <strong>{r.quoteBackedPct}%</strong>
-                        <span className="tiny faint" style={{ display: "block" }}>
-                          {r.quoteBackedFacts}/{r.factCount}
-                        </span>
-                      </td>
+                      <td className="num">{r.inferredFacts}</td>
                       <td className="num">{r.factCount}</td>
                       <td>
                         <DScore score={r.score} />
@@ -327,7 +333,7 @@ export default function EvalsPage() {
               <div>
                 <h2 className="h2">Reproduce locally</h2>
                 <p className="small muted" style={{ marginTop: 4 }}>
-                  Run the deterministic harness locally or in CI to regenerate <code>data/evals/latest.json</code> and enforce 100% schema validity, 0 dangling references, 100% tier monotonicity, and 100% grounding verifier test pass gates.
+                  Run the deterministic harness locally or in CI to regenerate <code>data/evals/latest.json</code> and enforce 100% schema validity, 0 unquoted non-inferred facts, 0 dangling references, 100% tier monotonicity, and 100% grounding verifier test pass gates.
                 </p>
               </div>
             </div>
@@ -336,7 +342,7 @@ pnpm eval
 
 # Or run the CLI runner directly and inspect the JSON API payload
 npx tsx scripts/run-eval.ts
-curl -s http://localhost:3000/api/v1/evals | jq '{schema: .catalog.schemaPassRate, sourceLinked: .catalog.avgSourceLinkedPct, quoteBacked: .catalog.avgQuoteBackedPct, stress: .groundingStress.passRate}'`}</pre>
+curl -s http://localhost:3000/api/v1/evals | jq '{schema: .catalog.schemaPassRate, nonInferredQuotedPct: .catalog.nonInferredQuoteBackedPct, quoteBacked: .catalog.quoteBackedFacts, inferred: .catalog.inferredFacts, stress: .groundingStress.passRate}'`}</pre>
           </section>
         </div>
       </div>

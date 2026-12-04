@@ -129,6 +129,16 @@ CREATE TABLE IF NOT EXISTS repo_snapshots (
   checked_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_repo_snapshots_repo ON repo_snapshots(repo, checked_at DESC);
+CREATE TABLE IF NOT EXISTS repo_alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  repo TEXT NOT NULL,
+  field TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  change_text TEXT NOT NULL,
+  impact_text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repo_alerts_repo ON repo_alerts(repo, created_at DESC);
 `;
 
 const globalForDb = globalThis as unknown as { __db?: Client; __dbReady?: Promise<void> };

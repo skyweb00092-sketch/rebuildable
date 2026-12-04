@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { after } from "next/server";
 import { generateText, Output, type LanguageModel } from "ai";
 import { google } from "@ai-sdk/google";
 import { anthropic } from "@ai-sdk/anthropic";
@@ -99,7 +100,8 @@ export async function createJob(input: string, opts?: { allowCuratedOverwrite?: 
     sql: "INSERT INTO jobs (id, input, slug, status, attempts, max_attempts, created_at, updated_at) VALUES (?, ?, ?, 'queued', 1, ?, ?, ?)",
     args: [id, trimmed, slug, maxAttempts, now, now],
   });
-  (async () => {
+
+  const executeWithRetries = async () => {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         await setJob(id, { attempts: attempt });
@@ -118,7 +120,15 @@ export async function createJob(input: string, opts?: { allowCuratedOverwrite?: 
         return;
       }
     }
-  })();
+  };
+
+  // Schedule via Next.js 15 `after()` so Vercel/serverless runtimes extend function lifetime until done.
+  try {
+    after(executeWithRetries);
+  } catch {
+    // Fallback when invoked outside a Next.js request context (e.g. standalone CLI/scripts).
+    void executeWithRetries();
+  }
   return id;
 }
 

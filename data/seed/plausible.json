@@ -57,10 +57,10 @@
   ],
   "stack": [
     { "layer": "Edge / CDN", "choice": "BunnyCDN", "label": "observed", "reason": "Response headers on plausible.io return server: BunnyCDN-IL1-940.", "evidence": ["F1"] },
-    { "layer": "Backend & ingestion", "choice": "Elixir / Phoenix", "label": "stated", "reason": "Plausible's open-source GitHub repository is built on Elixir and the Phoenix web framework.", "evidence": ["F2"] },
-    { "layer": "Analytics database", "choice": "ClickHouse", "label": "stated", "reason": "Plausible stores all time-series web analytics events in ClickHouse.", "evidence": ["F2", "F3"] },
-    { "layer": "Metadata database", "choice": "PostgreSQL", "label": "stated", "reason": "Users, site settings, goals and subscriptions live in PostgreSQL.", "evidence": ["F2"] },
-    { "layer": "Frontend", "choice": "React / TypeScript + Tailwind CSS", "label": "stated", "reason": "The Plausible dashboard UI in the open-source repo uses React and Tailwind CSS.", "evidence": ["F2"] }
+    { "layer": "Backend & ingestion", "choice": "Elixir / Phoenix", "label": "inferred", "reason": "Plausible's open-source GitHub repository is built on Elixir and the Phoenix web framework.", "evidence": ["F2"] },
+    { "layer": "Analytics database", "choice": "ClickHouse", "label": "inferred", "reason": "Plausible stores all time-series web analytics events in ClickHouse.", "evidence": ["F2", "F3"] },
+    { "layer": "Metadata database", "choice": "PostgreSQL", "label": "inferred", "reason": "Users, site settings, goals and subscriptions live in PostgreSQL.", "evidence": ["F2"] },
+    { "layer": "Frontend", "choice": "React / TypeScript + Tailwind CSS", "label": "inferred", "reason": "The Plausible dashboard UI in the open-source repo uses React and Tailwind CSS.", "evidence": ["F2"] }
   ],
   "alternatives": [
     { "name": "Plausible Community Edition", "url": "https://github.com/plausible/analytics", "license": "AGPL-3.0", "covers": "The core Plausible product itself—cookie-free tracking, ClickHouse engine, goals, funnels and clean dashboard via Docker.", "missing": "Managed EU hosting, automatic updates and some latest cloud-only enterprise conveniences.", "selfHostable": true },
@@ -87,11 +87,11 @@
   ],
   "facts": [
     { "id": "F1", "claim": "Plausible serves plausible.io through BunnyCDN.", "quote": "server: BunnyCDN-IL1-940", "sourceId": "S1", "label": "observed", "topic": "stack" },
-    { "id": "F2", "claim": "Plausible Analytics is open-source (AGPL-3.0) and built with Elixir/Phoenix, PostgreSQL, ClickHouse and React.", "sourceId": "S2", "label": "stated", "topic": "stack" },
-    { "id": "F3", "claim": "Plausible ingests pageviews and custom events into ClickHouse for fast real-time and historical dashboard aggregations.", "sourceId": "S2", "label": "stated", "topic": "scale" },
-    { "id": "F4", "claim": "Plausible tracks unique visitors without cookies or stored personal data by hashing IP and User-Agent with a daily rotating salt on EU servers.", "sourceId": "S3", "label": "stated", "topic": "security" },
-    { "id": "F5", "claim": "Plausible provides documented REST APIs for querying stats, sending server-side events and managing sites.", "sourceId": "S4", "label": "stated", "topic": "api" },
-    { "id": "F6", "claim": "Users can export all site analytics data as CSV archives directly from dashboard settings.", "sourceId": "S5", "label": "stated", "topic": "export" }
+    { "id": "F2", "claim": "Plausible Analytics is open-source (AGPL-3.0) and built with Elixir/Phoenix, PostgreSQL, ClickHouse and React.", "sourceId": "S2", "label": "inferred", "topic": "stack" },
+    { "id": "F3", "claim": "Plausible ingests pageviews and custom events into ClickHouse for fast real-time and historical dashboard aggregations.", "sourceId": "S2", "label": "inferred", "topic": "scale" },
+    { "id": "F4", "claim": "Plausible tracks unique visitors without cookies or stored personal data by hashing IP and User-Agent with a daily rotating salt on EU servers.", "sourceId": "S3", "label": "inferred", "topic": "security" },
+    { "id": "F5", "claim": "Plausible provides documented REST APIs for querying stats, sending server-side events and managing sites.", "sourceId": "S4", "label": "inferred", "topic": "api" },
+    { "id": "F6", "claim": "Users can export all site analytics data as CSV archives directly from dashboard settings.", "sourceId": "S5", "label": "inferred", "topic": "export" }
   ],
   "gaps": [
     "Exact production ClickHouse cluster node count and monthly hosted event volume were not verified.",
